@@ -148,6 +148,20 @@ function parcelaAbrangeMsReceita(r, month, year) {
   return (year * 12 + (month - 1)) >= inicio && (year * 12 + (month - 1)) <= fim;
 }
 
+// Posição da parcela no mês consultado (mesma regra de Dividas.jsx/Receitas.jsx):
+// parcelaInicial + meses desde a data-base. "pagas" conta as anteriores + a deste mês
+// se já foi paga; "aVencer" é o que falta pagar (inclui a deste mês se pendente).
+export function infoParcelas(base, parcelaInicial, totalParcelas, pagoNoMes, month, year) {
+  const total = parseInt(totalParcelas, 10) || 0;
+  if (!base || total < 2) return null;
+  const [by, bm] = base.split('-').map(Number);
+  const offset = (year * 12 + (month - 1)) - (by * 12 + (bm - 1));
+  const atual = (parseInt(parcelaInicial, 10) || 1) + offset;
+  if (atual < 1 || atual > total) return null;
+  const pagas = Math.min(total, atual - 1 + (pagoNoMes ? 1 : 0));
+  return { atual, total, pagas, aVencer: total - pagas };
+}
+
 function getDespesas(month, year) {
   try {
     const all = JSON.parse(localStorage.getItem(DIVIDA_KEY) || '[]');
@@ -238,6 +252,7 @@ export function exportGraficosPDF(month, year, viewMode) {
       amount: st.pago && st.valorPago != null ? st.valorPago : parcelaValorMes(d, month, year),
       date: st.pago && st.pagamentoData ? st.pagamentoData : vencimentoMes(d, month, year),
       pago: st.pago,
+      parcelas: d.recorrencia === 'parcelar' ? infoParcelas(d.vencimento, d.parcelaInicial, d.totalParcelas, st.pago, month, year) : null,
     };
   });
   const receitasNorm = getReceitas(month, year).map(r => {
@@ -248,6 +263,7 @@ export function exportGraficosPDF(month, year, viewMode) {
       amount: st.recebida && st.valorRecebido != null ? parseFloat(st.valorRecebido) : parcelaValorMesReceita(r, month, year),
       date: st.recebida && st.data ? st.data : dataMesReceita(r, month, year),
       pago: st.recebida,
+      parcelas: r.recorrencia === 'parcelar' ? infoParcelas(r.data, r.parcelaInicial, r.totalParcelas, st.recebida, month, year) : null,
     };
   });
   const faturasNorm = getFaturas(month, year);
@@ -280,10 +296,14 @@ export function exportGraficosPDF(month, year, viewMode) {
     </div>`;
   }).join('');
 
-  const txRows = (list, statusLabels) => list.map(t => `
+  const parcelasCell = (p, tipo) => p
+    ? `<span class="parc">${p.atual}/${p.total}</span><span class="parc-sub">${p.pagas} ${tipo === 'income' ? (p.pagas === 1 ? 'recebida' : 'recebidas') : (p.pagas === 1 ? 'paga' : 'pagas')} · ${p.aVencer} a ${tipo === 'income' ? 'receber' : 'vencer'}</span>`
+    : '<span class="parc-sub">—</span>';
+  const txRows = (list, statusLabels, tipo) => list.map(t => `
     <tr>
       <td>${esc(t.description)}</td>
       <td>${esc(t.category)}</td>
+      <td class="parc-td">${parcelasCell(t.parcelas, tipo)}</td>
       <td style="text-align:right">${esc(fmt(t.amount))}</td>
       <td>${esc(fmtDate(t.date))}</td>
       <td><span class="${t.pago ? 'badge-green' : 'badge-yellow'}">${t.pago ? statusLabels[0] : statusLabels[1]}</span></td>
@@ -371,6 +391,9 @@ export function exportGraficosPDF(month, year, viewMode) {
   tbody tr:nth-child(even) td { background: #f8fafc; }
   td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #334155; background: #ffffff; }
   .badge-green { background: #dcfce7; color: #15803d; padding: 3px 10px; border-radius: 20px; font-size: 9.5px; font-weight: 700; }
+  .parc-td { white-space: nowrap; }
+  .parc { display: block; font-weight: 700; color: #0f172a; font-size: 11px; }
+  .parc-sub { display: block; font-size: 8.5px; color: #64748b; }
   .badge-yellow { background: #fef3c7; color: #b45309; padding: 3px 10px; border-radius: 20px; font-size: 9.5px; font-weight: 700; }
   .empty { color: #94a3b8; padding: 14px 0; font-size: 11px; }
 
@@ -461,8 +484,8 @@ export function exportGraficosPDF(month, year, viewMode) {
     ${despesasList.length > 0 ? `
     <div class="tx-card">
       <div class="table-scroll"><table>
-        <thead><tr class="th-expense"><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Data</th><th>Status</th></tr></thead>
-        <tbody>${txRows(despesasList, ['Pago', 'Pendente'])}</tbody>
+        <thead><tr class="th-expense"><th>Descrição</th><th>Categoria</th><th>Parcelas</th><th style="text-align:right">Valor</th><th>Data</th><th>Status</th></tr></thead>
+        <tbody>${txRows(despesasList, ['Pago', 'Pendente'], 'expense')}</tbody>
       </table></div>
       ${txSummaryBar(despesasList, 'Pagas', 'Pendentes')}
     </div>` : '<p class="empty">Nenhuma despesa neste filtro.</p>'}
@@ -473,8 +496,8 @@ export function exportGraficosPDF(month, year, viewMode) {
     ${receitasList.length > 0 ? `
     <div class="tx-card">
       <div class="table-scroll"><table>
-        <thead><tr class="th-income"><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Data</th><th>Status</th></tr></thead>
-        <tbody>${txRows(receitasList, ['Recebido', 'A receber'])}</tbody>
+        <thead><tr class="th-income"><th>Descrição</th><th>Categoria</th><th>Parcelas</th><th style="text-align:right">Valor</th><th>Data</th><th>Status</th></tr></thead>
+        <tbody>${txRows(receitasList, ['Recebido', 'A receber'], 'income')}</tbody>
       </table></div>
       ${txSummaryBar(receitasList, 'Recebidas', 'A receber')}
     </div>` : '<p class="empty">Nenhuma receita neste filtro.</p>'}
