@@ -34,6 +34,16 @@ export function iniciarViewport() {
     t = setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* ignora */ } }, 320);
   };
 
+  // Desliga a barra de autopreenchimento do iOS (chave/cartão/endereço) nos campos que não são de login.
+  const semAutofill = (el) => {
+    if (el.hasAttribute('autocomplete') || /^(password|email|checkbox|radio|file|hidden)$/.test(el.type)) return;
+    el.setAttribute('autocomplete', 'off');
+  };
+  const varrer = (raiz) => { if (raiz.matches?.('input,textarea')) semAutofill(raiz); raiz.querySelectorAll?.('input,textarea').forEach(semAutofill); };
+  varrer(document);
+  const obs = typeof MutationObserver !== 'undefined' ? new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && varrer(n)))) : null;
+  obs?.observe(document.body, { childList: true, subtree: true });
+
   window.addEventListener('resize', aplicar);
   window.addEventListener('orientationchange', aplicar);
   vv?.addEventListener('resize', aplicar);
@@ -46,5 +56,6 @@ export function iniciarViewport() {
     vv?.removeEventListener('scroll', aplicar);
     document.removeEventListener('focusin', aoFocar);
     clearTimeout(t);
+    obs?.disconnect();
   };
 }

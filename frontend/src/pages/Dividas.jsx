@@ -6,6 +6,7 @@ import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 import { ordenarAZ } from '../lib/categorias';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const fmt = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
 const fmtDate = (d) => {
@@ -530,8 +531,10 @@ export default function Dividas({ month, year }) {
     }
 
     item = { ...item, updatedAt: new Date().toISOString() };
+    const antesDesfazer = editId ? lerItem(DIVIDA_KEY, editId) : null;
     const updated = editId ? dividas.map(d => d.id === editId ? item : d) : [item, ...dividas];
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer(editId ? 'Lançamento atualizado' : 'Lançamento criado', [{ chave: DIVIDA_KEY, id: item.id, antes: antesDesfazer }]);
     setShowForm(false); setForm(emptyForm()); setEditId(null); setEditMes(null); setEditAno(null); setPendingEdit(null);
   };
 
@@ -553,6 +556,8 @@ export default function Dividas({ month, year }) {
     if (!efetivandoId) return;
     const mes = efetivandoMes ?? m, ano = efetivandoAno ?? y;
     const valorDigitado = parseFloat(String(efetivValor).replace(/\./g,'').replace(',','.')) || 0;
+    const idDesfazer = efetivandoId;
+    const antesDesfazer = lerItem(DIVIDA_KEY, idDesfazer);
     const updated = dividas.map(d => {
       if (d.id !== efetivandoId) return d;
       const total = parcelaValorMes(d, mes, ano);
@@ -565,6 +570,7 @@ export default function Dividas({ month, year }) {
       return aplicarStatusMes(d, mes, ano, { pago, pagamentoData: efetivDate, valorPago: novoValorPago });
     });
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer('Pagamento registrado', [{ chave: DIVIDA_KEY, id: idDesfazer, antes: antesDesfazer }]);
     setEfetivandoId(null); setEfetivandoMes(null); setEfetivandoAno(null); setEfetivQuitar(false);
   };
 
@@ -577,8 +583,10 @@ export default function Dividas({ month, year }) {
   };
 
   const remove = (id) => {
+    const antesDesfazer = lerItem(DIVIDA_KEY, id);
     const updated = dividas.filter(d => d.id !== id);
     setDividas(updated); saveDividas(updated); setConfirmId(null);
+    registrarDesfazer('Lançamento excluído', [{ chave: DIVIDA_KEY, id, antes: antesDesfazer }]);
   };
 
   const duplicar = (d, dataStr, mes = m, ano = y) => {
@@ -597,6 +605,7 @@ export default function Dividas({ month, year }) {
     };
     const updated = [novo, ...dividas];
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer('Lançamento duplicado', [{ chave: DIVIDA_KEY, id: novo.id, antes: null }]);
   };
 
   const openEdit = (d, mes = m, ano = y) => {
@@ -1043,7 +1052,7 @@ export default function Dividas({ month, year }) {
                       {confirmId === `${d.id}_${d._m}_${d._y}` ? (
                         <div className="flex items-center gap-1">
                           <span className="text-text-3 text-[11px]">Excluir?</span>
-                          <button onClick={() => remove(d.id)} className="text-expense text-xs font-bold px-2 py-1 rounded-lg" style={{ background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.2)' }}>✓</button>
+                          <button onClick={() => remove(d.id)} className="text-expense text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.2)' }}>✓</button>
                           <button onClick={() => setConfirmId(null)} className="text-white/40 text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }}>✕</button>
                         </div>
                       ) : (

@@ -163,6 +163,8 @@ export default function SelectDown({
   const alvo = folha ? 48 : 0;
   const campoBusca = (
     <div style={{ padding: folha ? '4px 16px 12px' : 8, flexShrink: 0, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ position: 'relative' }}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input
         ref={inputRef}
         type="text"
@@ -180,12 +182,13 @@ export default function SelectDown({
         autoCorrect="off"
         spellCheck={false}
         style={{
-          width: '100%', boxSizing: 'border-box', padding: folha ? '12px 14px' : '9px 12px',
+          width: '100%', boxSizing: 'border-box', padding: folha ? '12px 14px 12px 42px' : '9px 12px 9px 40px',
           background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
           borderRadius: folha ? '0.75rem' : '0.5rem', color: '#f1f5f9', outline: 'none',
           fontSize: toque || folha ? '16px' : '0.875rem', fontFamily: 'Poppins, system-ui, sans-serif',
         }}
       />
+      </div>
     </div>
   );
   const itemEstilo = (extra) => ({

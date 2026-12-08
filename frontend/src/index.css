@@ -305,3 +305,36 @@ html.kb-open .modal-ov--sheet .sd-titulo { display: none; }
 @media (pointer: coarse) {
   input[type="date"].input-premium, input[type="time"].input-premium { height: 3rem; }
 }
+
+/* Aviso "Desfazer" */
+.desfazer-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex; align-items: center; gap: 4px;
+  max-width: calc(100vw - 24px);
+  padding: 4px 4px 4px 16px;
+  border-radius: 14px;
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  animation: toast-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (min-width: 768px) { .desfazer-toast { bottom: 1.5rem; } }
+.desfazer-msg { color: #e2e8f0; font-size: 0.8125rem; font-weight: 500; padding-right: 8px; }
+.desfazer-btn {
+  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  color: #22c55e; font-weight: 700; font-size: 0.8125rem; background: rgba(34, 197, 94, 0.12);
+}
+.desfazer-btn:active { transform: scale(0.97); }
+.desfazer-barra {
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  background: #22c55e; transform-origin: left; animation: toast-barra linear forwards;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toast-barra { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+html.kb-open .desfazer-toast { display: none; }
+@media (prefers-reduced-motion: reduce) { .desfazer-toast, .desfazer-barra { animation: none; } }

@@ -9,6 +9,8 @@ import Sidebar from './components/Sidebar';
 import TransactionForm from './components/TransactionForm';
 import TrialBanner from './components/TrialBanner';
 import { useTransactions } from './hooks/useTransactions';
+import DesfazerToast from './components/DesfazerToast';
+import { registrarDesfazer } from './lib/desfazer';
 
 // Code splitting: cada página vira um chunk carregado sob demanda, reduzindo
 // drasticamente o bundle inicial (recharts, etc. saem do carregamento inicial).
@@ -141,8 +143,9 @@ function Dashboard() {
   }, [page]);
 
   const handleAddTransaction = useCallback(async (data) => {
-    await addTransaction(data);
+    const criado = await addTransaction(data);
     setRefreshKey(k => k + 1);
+    if (criado) registrarDesfazer(data.type === 'income' ? 'Receita lançada' : 'Despesa lançada', [{ chave: criado.chave, id: criado.id, antes: null }], () => setRefreshKey(k => k + 1));
   }, [addTransaction]);
 
   const prevMonth = useCallback(() => {
@@ -228,6 +231,8 @@ function Dashboard() {
           +
         </button>
       )}
+
+      <DesfazerToast />
 
       {showForm && (
         <TransactionForm onSave={handleAddTransaction} onClose={() => setShowForm(false)} defaultType={formType} />

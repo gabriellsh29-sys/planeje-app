@@ -4,6 +4,7 @@ import CalculatorModal from '../components/CalculatorModal';
 import SelectDown from '../components/SelectDown';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const CARTAO_KEY  = 'planeje_cartoes';
 const FATURA_KEY  = 'planeje_faturas';
@@ -129,6 +130,7 @@ export default function CartaoCredito({ month, year }) {
     const valor = parseFloat(formL.valor.replace(',','.')) || 0;
     const parcelas = parseInt(formL.parcelas) || 1;
     const [baseAno, baseMes, baseDia] = formL.data.split('-').map(Number);
+    const idsNovos = [];
     for (let p = 0; p < parcelas; p++) {
       // Soma meses calculando ano/mês diretamente, em vez de Date.setMonth — uma
       // compra no dia 29/30/31 com Date.setMonth() "estoura" pro mês seguinte em
@@ -137,8 +139,10 @@ export default function CartaoCredito({ month, year }) {
       const totalMeses = baseAno * 12 + (baseMes - 1) + p;
       const anoAlvo = Math.floor(totalMeses / 12);
       const mesAlvo = (totalMeses % 12) + 1;
+      const idNovo = newId();
+      idsNovos.push(idNovo);
       addLancamento({
-        id: newId(),
+        id: idNovo,
         cartaoId: cartaoSelecionado.id,
         descricao: `${formL.descricao.trim()}${parcelas > 1 ? ` (${p+1}/${parcelas})` : ''}`,
         valor, categoria: formL.categoria, parcelas,
@@ -148,17 +152,27 @@ export default function CartaoCredito({ month, year }) {
         updatedAt: new Date().toISOString(),
       });
     }
+    registrarDesfazer(parcelas > 1 ? `Compra lançada em ${parcelas} parcelas` : 'Lançamento criado', idsNovos.map(id => ({ chave: FATURA_KEY, id, antes: null })));
     setShowFormLanc(false);
     setFormL({ descricao: '', valor: '', categoria: 'Outros', parcelas: '1', data: new Date().toISOString().slice(0, 10) });
+  };
+
+  const excluirLancamento = (l) => {
+    const antes = lerItem(FATURA_KEY, l.id);
+    removeLancamento(l.id);
+    registrarDesfazer('Lançamento excluído', [{ chave: FATURA_KEY, id: l.id, antes }]);
+    setSyncVer(v => v + 1);
   };
 
   const marcarFaturaPaga = () => {
     if (!cartaoSelecionado) return;
     const key = `${year}-${month}`;
+    const antesDesfazer = lerItem(CARTAO_KEY, cartaoSelecionado.id);
     const updated = cartoes.map(c => c.id === cartaoSelecionado.id
       ? { ...c, faturasPagas: { ...(c.faturasPagas || {}), [key]: !faturaPaga }, updatedAt: new Date().toISOString() }
       : c);
     setCartoes(updated); save(CARTAO_KEY, updated); setShowPagar(false);
+    registrarDesfazer(faturaPaga ? 'Pagamento da fatura desfeito' : 'Fatura marcada como paga', [{ chave: CARTAO_KEY, id: cartaoSelecionado.id, antes: antesDesfazer }], () => setCartoes(load(CARTAO_KEY, [])));
   };
 
   const limiteUsado = cartaoSelecionado ? (cartaoSelecionado.limite > 0 ? totalFatura / cartaoSelecionado.limite * 100 : 0) : 0;
@@ -312,8 +326,8 @@ export default function CartaoCredito({ month, year }) {
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <span className="text-white font-bold text-sm">{fmt(l.valor / (l.parcelas || 1))}</span>
-                        <button onClick={() => removeLancamento(l.id)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-expense hover:bg-white/5 transition">
+                        <button onClick={() => excluirLancamento(l)} aria-label="Excluir lançamento"
+                          className="w-11 h-11 rounded-lg flex items-center justify-center text-white/30 hover:text-expense hover:bg-white/5 transition">
                           <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M14.5 3a1 1 0 01-1 1H13v9a2 2 0 01-2 2H5a2 2 0 01-2-2V4h-.5a1 1 0 01-1-1V2a1 1 0 011-1H6a1 1 0 011-1h2a1 1 0 011 1h3.5a1 1 0 011 1v1zM4.118 4L4 4.059V13a1 1 0 001 1h6a1 1 0 001-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" clipRule="evenodd"/></svg>
                         </button>
                       </div>

@@ -5,6 +5,7 @@ import SelectDown from '../components/SelectDown';
 import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const RECEITAS_KEY  = 'financeiro_receitas';
 const CAT_KEY       = 'financeiro_categorias_receita';
@@ -441,8 +442,10 @@ export default function Receitas({ month, year }) {
       }
     }
     item = { ...item, updatedAt: new Date().toISOString() };
+    const antesDesfazer = editId ? lerItem(RECEITAS_KEY, editId) : null;
     const updated = editId ? receitas.map(r => r.id === editId ? item : r) : [item, ...receitas];
     setReceitas(updated); saveReceitas(updated);
+    registrarDesfazer(editId ? 'Lançamento atualizado' : 'Lançamento criado', [{ chave: RECEITAS_KEY, id: item.id, antes: antesDesfazer }]);
     setShowForm(false); setForm(emptyForm()); setEditId(null); setEditMes(null); setEditAno(null); setPendingEdit(null);
   };
 
@@ -457,6 +460,8 @@ export default function Receitas({ month, year }) {
 
   const confirmarEfetivar = () => {
     const mes = efetivandoMes ?? lm, ano = efetivandoAno ?? ly;
+    const idDesfazer = efetivId;
+    const antesDesfazer = lerItem(RECEITAS_KEY, idDesfazer);
     const updated = receitas.map(r => {
       if (r.id !== efetivId) return r;
       if (r.recorrencia === 'fixa' || r.recorrencia === 'parcelar') {
@@ -473,6 +478,7 @@ export default function Receitas({ month, year }) {
       return { ...r, recebida: true, recebimentoData: efDate, valorRecebido: parseFloat(String(efValor).replace(/\./g,'').replace(',','.')) || parcelaValor(r), updatedAt: new Date().toISOString() };
     });
     setReceitas(updated); saveReceitas(updated); setEfetivId(null); setEfetivandoMes(null); setEfetivandoAno(null);
+    registrarDesfazer('Recebimento confirmado', [{ chave: RECEITAS_KEY, id: idDesfazer, antes: antesDesfazer }]);
   };
 
   const desfazer = (id, mes = lm, ano = ly) => {
@@ -495,7 +501,11 @@ export default function Receitas({ month, year }) {
     setReceitas(updated); saveReceitas(updated);
   };
 
-  const remover = (id) => { const u = receitas.filter(r => r.id !== id); setReceitas(u); saveReceitas(u); setConfirmId(null); };
+  const remover = (id) => {
+    const antesDesfazer = lerItem(RECEITAS_KEY, id);
+    const u = receitas.filter(r => r.id !== id); setReceitas(u); saveReceitas(u); setConfirmId(null);
+    registrarDesfazer('Lançamento excluído', [{ chave: RECEITAS_KEY, id, antes: antesDesfazer }]);
+  };
 
   const duplicar = (r, dataStr, mes = lm, ano = ly) => {
     const campos = getCamposMesReceita(r, mes, ano);
@@ -508,6 +518,7 @@ export default function Receitas({ month, year }) {
     };
     const updated = [novo, ...receitas];
     setReceitas(updated); saveReceitas(updated);
+    registrarDesfazer('Lançamento duplicado', [{ chave: RECEITAS_KEY, id: novo.id, antes: null }]);
   };
   const openEdit = (r, mes = lm, ano = ly) => {
     const campos = getCamposMesReceita(r, mes, ano);

@@ -29,7 +29,7 @@ export function useTransactions() {
           updatedAt: new Date().toISOString(),
         });
         localStorage.setItem(RECEITA_KEY, JSON.stringify(all));
-        return;
+        return { chave: RECEITA_KEY, id: all[all.length - 1].id };
       }
 
       const all = JSON.parse(localStorage.getItem(DIVIDA_KEY) || '[]');
@@ -46,6 +46,7 @@ export function useTransactions() {
         updatedAt: new Date().toISOString(),
       });
       localStorage.setItem(DIVIDA_KEY, JSON.stringify(all));
+      return { chave: DIVIDA_KEY, id: all[all.length - 1].id };
     } catch (err) {
       console.error('[useTransactions] addTransaction falhou:', err?.message ?? err);
     }
