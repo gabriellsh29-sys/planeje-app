@@ -14,6 +14,16 @@ export function AuthProvider({ children }) {
   //   'loaded'  -> perfil confirmado do servidor (avalia plano)
   //   'error'   -> falha definitiva após retries (acesso NEGADO, mostra retry)
   const [perfilStatus, setPerfilStatus] = useState('loading');
+
+  // Foto de perfil: começa a baixar assim que o endereço é conhecido (logo ao abrir o app), para já
+  // estar no cache do navegador quando a pessoa abrir o Perfil — antes só baixava ali, na hora.
+  const avatarUrlPerfil = perfil?.avatar_url;
+  useEffect(() => {
+    if (!avatarUrlPerfil) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = avatarUrlPerfil;
+  }, [avatarUrlPerfil]);
   const [isRecovery, setIsRecovery] = useState(false);
   const lastUserId = useRef(null);
 

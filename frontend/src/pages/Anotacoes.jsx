@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Sun, Moon, AlarmClock, Clock, Bell, Repeat, Star, Pencil, Settings } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { AppIcon, LIST_ICONS } from '../lib/icons';
 import { newId } from '../lib/ids';
@@ -24,8 +25,8 @@ function loadGrupos() {
   return [];
 }
 
-const CORES_LISTA = ['#6366f1','#a855f7','#22c55e','#f59e0b','#ef4444','#06b6d4','#f43f5e','#3b82f6','#84cc16','#f97316'];
-const COR_OPTIONS = ['#6366f1','#a855f7','#22c55e','#f59e0b','#ef4444','#06b6d4','#f43f5e','#3b82f6'];
+const CORES_LISTA = ['#6366f1','#a855f7','#22c55e','#fbbf24','#ef4444','#06b6d4','#fb7185','#3b82f6','#84cc16','#f97316'];
+const COR_OPTIONS = ['#6366f1','#a855f7','#22c55e','#fbbf24','#ef4444','#06b6d4','#fb7185','#3b82f6'];
 
 export default function Anotacoes() {
   const [tarefas,       setTarefas]       = useState(loadTarefas);
@@ -401,7 +402,7 @@ export default function Anotacoes() {
               <div className="flex items-center gap-1 flex-shrink-0">
                 {count > 0 && <span className="text-[10px] font-bold" style={{ color: g.cor }}>{count}</span>}
                 <button onClick={e => { e.stopPropagation(); setListModal({ modo: 'edit', grupo: g }); }}
-                  className="opacity-0 group-hover:opacity-100 text-white/25 hover:text-accent text-xs w-4 h-4 flex items-center justify-center transition">✎</button>
+                  className="opacity-0 group-hover:opacity-100 text-white/25 hover:text-accent text-xs w-4 h-4 flex items-center justify-center transition"><Pencil size={12} strokeWidth={2} aria-hidden="true" /></button>
                 <button onClick={e => { e.stopPropagation(); removeGrupo(g.id); }}
                   className="opacity-0 group-hover:opacity-100 text-white/25 hover:text-expense text-xs w-4 h-4 flex items-center justify-center transition">×</button>
               </div>
@@ -510,7 +511,7 @@ export default function Anotacoes() {
                 <span className="text-white/30 text-sm">{pendentes.length}</span>
                 <div className="flex-1" />
                 <button onClick={() => setListModal({ modo: 'edit', grupo: grupoObj })}
-                  className="md:hidden text-text-3 hover:text-accent p-1 text-sm transition">⚙</button>
+                  className="md:hidden text-text-3 hover:text-accent p-1 text-sm transition" aria-label="Configurações da lista"><Settings size={16} strokeWidth={2} aria-hidden="true" /></button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 md:px-5 py-3">
@@ -603,7 +604,7 @@ export default function Anotacoes() {
           ].map(item => (
             <button key={item.label} onClick={item.action}
               className="w-full text-left px-4 py-2.5 text-sm transition hover:bg-white/5"
-              style={{ color: item.danger ? '#f43f5e' : 'rgba(255,255,255,0.85)', display: 'block' }}>
+              style={{ color: item.danger ? '#fb7185' : 'rgba(255,255,255,0.85)', display: 'block' }}>
               {item.label}
             </button>
           ))}
@@ -617,7 +618,7 @@ export default function Anotacoes() {
           style={{ position: 'fixed', top: tarefaMenu.top, left: tarefaMenu.left, zIndex: 9999, background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 160, overflow: 'hidden' }}>
           <button onClick={() => { removeTarefa(tarefaMenu.id); setTarefaMenu(null); }}
             className="w-full text-left px-4 py-2.5 text-sm transition hover:bg-white/5"
-            style={{ color: '#f43f5e', display: 'block' }}>
+            style={{ color: '#fb7185', display: 'block' }}>
             Deletar
           </button>
         </div>,
@@ -633,7 +634,7 @@ export default function Anotacoes() {
 
       {/* ── Modal Gerenciar Etiquetas ────────────────────────────── */}
       {showEtiqMgr && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center"
+        <div className="modal-ov z-50"
           style={{ background: 'rgba(0,0,0,0.7)' }}
           onClick={() => setShowEtiqMgr(false)}>
           <div className="rounded-2xl p-6 w-80 max-h-[80vh] flex flex-col"
@@ -830,11 +831,11 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
       { val: 'custom',   label: 'Personalizado' },
     ];
 
-    const SectionHeader = ({ label, expand }) => (
+    const SectionHeader = ({ label, expand, Icone }) => (
       <button onClick={() => setCalExpand(p => p === expand ? null : expand)}
         className="w-full flex items-center justify-between px-4 py-3 border-b text-sm transition hover:bg-white/5"
         style={{ borderColor: 'rgba(255,255,255,0.05)', color: tarefa[expand] ? '#4a9cf5' : 'rgba(255,255,255,0.6)' }}>
-        <span>{label}{tarefa[expand] ? ` · ${tarefa[expand]}` : ''}</span>
+        <span className="inline-flex items-center gap-2">{Icone && <Icone size={16} strokeWidth={2} aria-hidden="true" />}{label}{tarefa[expand] ? ` · ${tarefa[expand]}` : ''}</span>
         <svg viewBox="0 0 20 20" fill="currentColor" className={`w-3.5 h-3.5 transition-transform ${calExpand === expand ? 'rotate-180' : ''}`}>
           <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd"/>
         </svg>
@@ -849,14 +850,14 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
         {/* Quick picks */}
         <div className="grid grid-cols-4 gap-1 px-3 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
           {[
-            { label: 'Hoje',   emoji: '☀️', val: todayD },
-            { label: 'Amanhã', emoji: '⏰', val: tomorrowD },
-            { label: '7 dias', emoji: '+7', val: in7D },
-            { label: 'Noite',  emoji: '🌙', val: todayD },
+            { label: 'Hoje',   icone: Sun,   val: todayD },
+            { label: 'Amanhã', icone: AlarmClock, val: tomorrowD },
+            { label: '7 dias', texto: '+7', val: in7D },
+            { label: 'Noite',  icone: Moon,  val: todayD },
           ].map(q => (
             <button key={q.label} onClick={() => pickDate(q.val)}
               className="flex flex-col items-center gap-1 py-1.5 rounded-xl hover:bg-white/5 transition">
-              <span className="text-base leading-none">{q.emoji}</span>
+              <span className="text-base leading-none h-[18px] flex items-center">{q.icone ? <q.icone size={18} strokeWidth={2} aria-hidden="true" /> : <b className="text-[13px] font-bold">{q.texto}</b>}</span>
               <span className="text-[9px] text-white/35">{q.label}</span>
             </button>
           ))}
@@ -890,7 +891,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
 
         {/* ── Hora ── */}
         <div className="border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-          <SectionHeader label="⏱ Hora" expand="hora" />
+          <SectionHeader label="Hora" Icone={Clock} expand="hora" />
           {calExpand === 'hora' && (
             <div style={{ maxHeight: 200, overflowY: 'auto' }}>
               {horaOptions.map(h => (
@@ -906,7 +907,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
           )}
 
           {/* ── Lembrete ── */}
-          <SectionHeader label="🔔 Lembrete" expand="lembrete" />
+          <SectionHeader label="Lembrete" Icone={Bell} expand="lembrete" />
           {calExpand === 'lembrete' && (
             <div>
               {['No dia (09:00)', '1 dia antes (09:00)', '2 dias antes (09:00)', '3 dias antes (09:00)', '1 semana antes (09:00)', 'Personalizado'].map(opt => (
@@ -918,7 +919,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
                 </button>
               ))}
               <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-                <span className="text-sm text-white/70">Lembrete constante 🌟</span>
+                <span className="text-sm text-white/70 inline-flex items-center gap-1.5"><Star size={14} strokeWidth={2} aria-hidden="true" />Lembrete constante</span>
                 <button onClick={() => onUpdate(tarefa.id, { lembreteConstante: !tarefa.lembreteConstante })}
                   className="w-10 h-5 rounded-full transition-colors relative"
                   style={{ background: tarefa.lembreteConstante ? '#4a9cf5' : 'rgba(255,255,255,0.15)' }}>
@@ -934,7 +935,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
           )}
 
           {/* ── Repetir ── */}
-          <SectionHeader label="🔁 Repetir" expand="repetir" />
+          <SectionHeader label="Repetir" Icone={Repeat} expand="repetir" />
           {calExpand === 'repetir' && (
             <div>
               {repetirOpts.map(opt => (
@@ -986,7 +987,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
                 className="w-full text-left px-4 py-2.5 text-sm text-white/80 hover:bg-white/5 transition block">Mover para</button>
               <button onClick={() => onRemove(tarefa.id)}
                 className="w-full text-left px-4 py-2.5 text-sm hover:bg-white/5 transition block"
-                style={{ color: '#f43f5e' }}>Deletar</button>
+                style={{ color: '#fb7185' }}>Deletar</button>
             </div>
           )}
         </div>
@@ -1113,7 +1114,7 @@ function ListModal({ modo, grupoInicial, onSave, onClose }) {
   const submit = () => { if (!nome.trim()) return; onSave({ nome: nome.trim(), emoji, cor }, modo === 'edit' ? grupoInicial.id : null); };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.75)' }} onClick={onClose}>
+    <div className="modal-ov z-50" style={{ background: 'rgba(0,0,0,0.75)' }} onClick={onClose}>
       <div className="rounded-2xl w-[360px] flex flex-col overflow-hidden"
         style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', boxShadow: '0 32px 80px rgba(0,0,0,0.7)' }}
         onClick={e => e.stopPropagation()}>

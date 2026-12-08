@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Inbox } from 'lucide-react';
 
 function fmt(val) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
@@ -25,7 +26,7 @@ export default function TransactionList({ transactions, onDelete, loading }) {
   if (!transactions.length) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted">
-        <span className="text-4xl mb-3">📭</span>
+        <Inbox size={40} strokeWidth={1.5} className="mb-3 opacity-60" aria-hidden="true" />
         <p className="text-sm">Nenhuma transação neste mês</p>
       </div>
     );

@@ -104,7 +104,7 @@ export default function CalculatorModal({ initialValue, onClose, onConfirm }) {
   const exprFontSize = expr.length > 18 ? 16 : expr.length > 12 ? 22 : 28;
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="modal-ov" style={{ zIndex: 9999 }}>
       <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} onClick={onClose} />
       <div
         className="relative w-full max-w-xs rounded-[1.5rem] shadow-2xl animate-scale-in overflow-hidden p-4"
@@ -143,7 +143,7 @@ export default function CalculatorModal({ initialValue, onClose, onConfirm }) {
                     : isOp
                     ? { background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }
                     : isClear
-                    ? { background: 'rgba(244,63,94,0.08)', color: '#f43f5e' }
+                    ? { background: 'rgba(244,63,94,0.08)', color: '#fb7185' }
                     : { background: 'rgba(255,255,255,0.04)', color: '#fff', border: '1px solid rgba(255,255,255,0.06)' }
                 }
               >

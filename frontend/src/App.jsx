@@ -1,4 +1,5 @@
 import React, { useState, useCallback, lazy, Suspense, Component, useEffect } from 'react';
+import { Receipt, HandCoins, CreditCard } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { toggleHide, useHideVals } from './lib/hideVals';
 import { useLockBodyScroll } from './lib/useLockBodyScroll';
@@ -9,6 +10,9 @@ import Sidebar from './components/Sidebar';
 import TransactionForm from './components/TransactionForm';
 import TrialBanner from './components/TrialBanner';
 import { useTransactions } from './hooks/useTransactions';
+import TemaToggle from './components/TemaToggle';
+import DesfazerToast from './components/DesfazerToast';
+import { registrarDesfazer } from './lib/desfazer';
 
 // Code splitting: cada página vira um chunk carregado sob demanda, reduzindo
 // drasticamente o bundle inicial (recharts, etc. saem do carregamento inicial).
@@ -84,20 +88,20 @@ function getInitialPage() {
 function TransacoesWrapper({ month, year }) {
   const [tab, setTab] = useState('despesas');
   const TABS = [
-    { val: 'despesas', lbl: '💸 Despesas', cor: '#f43f5e' },
-    { val: 'receitas', lbl: '💰 Receitas', cor: '#22c55e' },
-    { val: 'cartao',   lbl: '💳 Cartão',   cor: '#c9a84c' },
+    { val: 'despesas', lbl: 'Despesas', Icone: Receipt,    cor: '#fb7185' },
+    { val: 'receitas', lbl: 'Receitas', Icone: HandCoins,  cor: '#22c55e' },
+    { val: 'cartao',   lbl: 'Cartão',   Icone: CreditCard, cor: '#2dd4bf' },
   ];
   return (
     <div className="flex flex-col h-full">
       <div className="flex gap-0 px-4 pt-4 pb-0 flex-shrink-0 overflow-x-auto">
-        {TABS.map(({ val, lbl, cor }) => (
+        {TABS.map(({ val, lbl, Icone, cor }) => (
           <button key={val} onClick={() => setTab(val)}
-            className="flex-1 min-w-[6rem] py-2.5 text-sm font-semibold transition-all rounded-t-xl whitespace-nowrap"
+            className="flex-1 min-w-[6rem] py-2.5 text-sm font-semibold transition-all rounded-t-xl whitespace-nowrap inline-flex items-center justify-center gap-1.5"
             style={tab === val
               ? { background: 'rgba(255,255,255,0.06)', color: '#ffffff', borderBottom: `2px solid ${cor}` }
               : { color: 'rgba(255,255,255,0.4)', borderBottom: '2px solid transparent' }}>
-            {lbl}
+            <Icone size={16} strokeWidth={2} aria-hidden="true" />{lbl}
           </button>
         ))}
       </div>
@@ -141,8 +145,9 @@ function Dashboard() {
   }, [page]);
 
   const handleAddTransaction = useCallback(async (data) => {
-    await addTransaction(data);
+    const criado = await addTransaction(data);
     setRefreshKey(k => k + 1);
+    if (criado) registrarDesfazer(data.type === 'income' ? 'Receita lançada' : 'Despesa lançada', [{ chave: criado.chave, id: criado.id, antes: null }], () => setRefreshKey(k => k + 1));
   }, [addTransaction]);
 
   const prevMonth = useCallback(() => {
@@ -182,6 +187,7 @@ function Dashboard() {
             <span className="text-text-1 font-bold text-base">{PAGE_TITLES[page]}</span>
             <div className="flex items-center gap-1.5">
               <EyeToggle />
+              <TemaToggle />
               <button onClick={goToToday}
                 className="text-[9px] font-semibold px-2 py-0.5 rounded-full transition-all"
                 style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}>
@@ -204,7 +210,7 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto pb-16 md:pb-0">
+        <div className="flex-1 overflow-y-auto pb-16 md:pb-0 pb-kb">
           <ChunkErrorBoundary>
             <Suspense fallback={<PageFallback />}>
               {page === 'resumo'       && <Resumo key={refreshKey} month={month} year={year} />}
@@ -228,6 +234,8 @@ function Dashboard() {
           +
         </button>
       )}
+
+      <DesfazerToast />
 
       {showForm && (
         <TransactionForm onSave={handleAddTransaction} onClose={() => setShowForm(false)} defaultType={formType} />

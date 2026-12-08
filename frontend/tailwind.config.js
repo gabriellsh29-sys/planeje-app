@@ -21,7 +21,7 @@ export default {
         'gold-dark': '#16a34a',
         // Financeiro
         income:  '#22c55e',
-        expense: '#f43f5e',
+        expense: '#fb7185',
         blue:    '#3b82f6',
         muted:   '#64748b',
         // Texto — tudo branco

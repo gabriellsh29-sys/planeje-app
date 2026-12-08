@@ -104,11 +104,11 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
   const isExpense = type === 'expense';
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
       <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
       <div
         className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl animate-scale-in overflow-hidden"
-        style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}
         onClick={e => e.stopPropagation()}
       >
 
@@ -129,7 +129,7 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
               onClick={() => setType('expense')}
               className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all"
               style={isExpense ? {
-                background: 'rgba(244,63,94,0.15)', color: '#f43f5e',
+                background: 'rgba(244,63,94,0.15)', color: '#fb7185',
                 border: '1px solid rgba(244,63,94,0.25)',
               } : { color: 'rgba(255,255,255,0.45)', border: '1px solid transparent' }}
             >
@@ -227,7 +227,7 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
               disabled={saving}
               className="w-full py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 mt-1"
               style={isExpense ? {
-                background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)',
+                background: 'linear-gradient(135deg, #fb7185 0%, #e11d48 100%)',
                 color: '#fff', boxShadow: '0 4px 16px rgba(244,63,94,0.25)',
               } : {
                 background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',

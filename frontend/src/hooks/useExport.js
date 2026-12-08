@@ -1,3 +1,4 @@
+import { PALETA_VERDE } from '../lib/paleta';
 const DIVIDA_KEY  = 'financeiro_dividas';
 const RECEITA_KEY = 'financeiro_receitas';
 const CARTAO_KEY  = 'planeje_cartoes';
@@ -6,7 +7,7 @@ const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','A
 
 // Mesma paleta categórica usada nos rankings da tela de Gráficos (Graficos.jsx)
 // — mantém a identidade visual do app também no PDF exportado.
-const CATEGORICAL_COLORS = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#008300','#9085e9','#e66767'];
+const CATEGORICAL_COLORS = PALETA_VERDE;
 
 // Logo oficial do Planeje, embutida como SVG inline (não como <img src> pra um
 // domínio externo) — garante que a marca sempre renderize no PDF/impressão,
@@ -44,6 +45,15 @@ const LOGO_ICON_GREEN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 function fmt(v) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); }
 function fmtDate(d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('pt-BR'); } catch { return d || ''; } }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// Neutraliza CSV/Formula Injection: campos de texto livre (nome, categoria) vêm
+// do próprio usuário e podem começar com =, +, - ou @ — o Excel/Sheets interpreta
+// isso como fórmula ao abrir o arquivo exportado. Prefixar com ' força leitura
+// como texto, sem alterar o valor visível.
+function csvSafe(cell) {
+  const s = String(cell ?? '');
+  return /^[=+\-@]/.test(s) ? `'${s}` : s;
+}
 
 function mesKey(month, year) { return `${year}-${String(month).padStart(2, '0')}`; }
 
@@ -573,7 +583,7 @@ export function exportCSV(month, year) {
 
   const csvContent = '﻿' + rows.map(row =>
     (Array.isArray(row) ? row : [row]).map(cell =>
-      `"${String(cell ?? '').replace(/"/g, '""')}"`
+      `"${csvSafe(cell).replace(/"/g, '""')}"`
     ).join(';')
   ).join('\r\n');
 

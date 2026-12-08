@@ -1,9 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { CreditCard, Receipt } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const CARTAO_KEY  = 'planeje_cartoes';
 const FATURA_KEY  = 'planeje_faturas';
@@ -129,6 +132,7 @@ export default function CartaoCredito({ month, year }) {
     const valor = parseFloat(formL.valor.replace(',','.')) || 0;
     const parcelas = parseInt(formL.parcelas) || 1;
     const [baseAno, baseMes, baseDia] = formL.data.split('-').map(Number);
+    const idsNovos = [];
     for (let p = 0; p < parcelas; p++) {
       // Soma meses calculando ano/mês diretamente, em vez de Date.setMonth — uma
       // compra no dia 29/30/31 com Date.setMonth() "estoura" pro mês seguinte em
@@ -137,8 +141,10 @@ export default function CartaoCredito({ month, year }) {
       const totalMeses = baseAno * 12 + (baseMes - 1) + p;
       const anoAlvo = Math.floor(totalMeses / 12);
       const mesAlvo = (totalMeses % 12) + 1;
+      const idNovo = newId();
+      idsNovos.push(idNovo);
       addLancamento({
-        id: newId(),
+        id: idNovo,
         cartaoId: cartaoSelecionado.id,
         descricao: `${formL.descricao.trim()}${parcelas > 1 ? ` (${p+1}/${parcelas})` : ''}`,
         valor, categoria: formL.categoria, parcelas,
@@ -148,17 +154,27 @@ export default function CartaoCredito({ month, year }) {
         updatedAt: new Date().toISOString(),
       });
     }
+    registrarDesfazer(parcelas > 1 ? `Compra lançada em ${parcelas} parcelas` : 'Lançamento criado', idsNovos.map(id => ({ chave: FATURA_KEY, id, antes: null })));
     setShowFormLanc(false);
     setFormL({ descricao: '', valor: '', categoria: 'Outros', parcelas: '1', data: new Date().toISOString().slice(0, 10) });
+  };
+
+  const excluirLancamento = (l) => {
+    const antes = lerItem(FATURA_KEY, l.id);
+    removeLancamento(l.id);
+    registrarDesfazer('Lançamento excluído', [{ chave: FATURA_KEY, id: l.id, antes }]);
+    setSyncVer(v => v + 1);
   };
 
   const marcarFaturaPaga = () => {
     if (!cartaoSelecionado) return;
     const key = `${year}-${month}`;
+    const antesDesfazer = lerItem(CARTAO_KEY, cartaoSelecionado.id);
     const updated = cartoes.map(c => c.id === cartaoSelecionado.id
       ? { ...c, faturasPagas: { ...(c.faturasPagas || {}), [key]: !faturaPaga }, updatedAt: new Date().toISOString() }
       : c);
     setCartoes(updated); save(CARTAO_KEY, updated); setShowPagar(false);
+    registrarDesfazer(faturaPaga ? 'Pagamento da fatura desfeito' : 'Fatura marcada como paga', [{ chave: CARTAO_KEY, id: cartaoSelecionado.id, antes: antesDesfazer }], () => setCartoes(load(CARTAO_KEY, [])));
   };
 
   const limiteUsado = cartaoSelecionado ? (cartaoSelecionado.limite > 0 ? totalFatura / cartaoSelecionado.limite * 100 : 0) : 0;
@@ -173,7 +189,7 @@ export default function CartaoCredito({ month, year }) {
         <div className="flex gap-3 min-w-max">
           {cartoes.map(c => (
             <button key={c.id} onClick={() => setCartaoAtivo(c.id)}
-              className="flex-shrink-0 flex flex-col w-36 p-3 rounded-2xl transition-all text-left"
+              className={`flex-shrink-0 flex flex-col w-36 p-3 rounded-2xl transition-all text-left ${cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? 'cartao-cor' : ''}`}
               style={{
                 background: cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? c.cor : 'rgba(255,255,255,0.04)',
                 border: `1px solid ${cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? c.cor : 'rgba(255,255,255,0.08)'}`,
@@ -197,14 +213,14 @@ export default function CartaoCredito({ month, year }) {
       <div className="flex-1 overflow-y-auto p-4 pb-8 space-y-4">
         {!cartaoSelecionado ? (
           <div className="flex flex-col items-center justify-center py-16 text-white/40">
-            <span className="text-5xl mb-4 opacity-30">💳</span>
+            <CreditCard size={48} strokeWidth={1.5} className="mb-4 opacity-40" aria-hidden="true" />
             <p className="text-sm text-white/60 font-medium">Nenhum cartão cadastrado</p>
             <p className="text-xs mt-1">Adicione seu cartão de crédito</p>
           </div>
         ) : (
           <>
             {/* Painel do cartão */}
-            <div className="rounded-2xl p-5 relative overflow-hidden"
+            <div className="rounded-2xl p-5 relative overflow-hidden cartao-cor"
               style={{ background: `linear-gradient(135deg, ${cartaoSelecionado.cor} 0%, ${cartaoSelecionado.cor}cc 100%)`, minHeight: 160 }}>
               <div className="absolute top-0 right-0 w-48 h-32 pointer-events-none opacity-10"
                 style={{ background: 'radial-gradient(ellipse, white 0%, transparent 70%)' }} />
@@ -236,7 +252,7 @@ export default function CartaoCredito({ month, year }) {
               <div className="mt-3">
                 <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.15)' }}>
                   <div className="h-full rounded-full transition-all"
-                    style={{ width: `${Math.min(100, limiteUsado)}%`, background: limiteUsado >= 90 ? '#f43f5e' : limiteUsado >= 70 ? '#f59e0b' : 'rgba(255,255,255,0.8)' }} />
+                    style={{ width: `${Math.min(100, limiteUsado)}%`, background: limiteUsado >= 90 ? '#fb7185' : limiteUsado >= 70 ? '#fbbf24' : 'rgba(255,255,255,0.8)' }} />
                 </div>
                 <p className="text-white/50 text-[9px] mt-1">{Math.round(limiteUsado)}% do limite utilizado</p>
               </div>
@@ -251,7 +267,7 @@ export default function CartaoCredito({ month, year }) {
               </div>
               <div className="card-premium p-3 text-center">
                 <p className="text-white/50 text-[10px]">Vence em</p>
-                <p className="font-bold text-lg" style={{ color: diasPag <= 5 ? '#f43f5e' : '#ffffff' }}>
+                <p className="font-bold text-lg" style={{ color: diasPag <= 5 ? '#fb7185' : '#ffffff' }}>
                   {diasPag === 0 ? 'Hoje' : `${diasPag}d`}
                 </p>
                 <p className="text-white/40 text-[9px]">dia {cartaoSelecionado.diaPagamento} de cada mês</p>
@@ -262,7 +278,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setShowFormLanc(true)}
                 className="flex-1 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all"
-                style={{ background: 'rgba(201,168,76,0.1)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                style={{ background: 'rgba(148,163,184,0.1)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                 + Lançamento
               </button>
               <button onClick={() => setShowPagar(true)}
@@ -293,27 +309,22 @@ export default function CartaoCredito({ month, year }) {
               )}
               {lancamentosFiltrados.length === 0 ? (
                 <div className="flex flex-col items-center py-8 text-white/30">
-                  <span className="text-3xl mb-2 opacity-40">🧾</span>
+                  <Receipt size={32} strokeWidth={1.5} className="mb-2 opacity-50" aria-hidden="true" />
                   <p className="text-sm">{lancamentos.length === 0 ? 'Nenhum lançamento neste mês' : 'Nenhum resultado encontrado'}</p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   {lancamentosFiltrados.map(l => (
                     <div key={l.id} className="card-premium px-4 py-3 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'rgba(244,63,94,0.12)' }}>
-                        <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" style={{ color: '#f43f5e', transform: 'rotate(45deg)' }}>
-                          <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                        </svg>
-                      </div>
+                      <IconeLancamento categoria={l.categoria} nome={l.descricao} tamanho={36} />
                       <div className="flex-1 min-w-0">
                         <p className="text-white text-sm font-semibold truncate">{l.descricao}</p>
                         <p className="text-white/50 text-[10px]">{l.categoria} · {fmtDate(l.data)}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <span className="text-white font-bold text-sm">{fmt(l.valor / (l.parcelas || 1))}</span>
-                        <button onClick={() => removeLancamento(l.id)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-expense hover:bg-white/5 transition">
+                        <button onClick={() => excluirLancamento(l)} aria-label="Excluir lançamento"
+                          className="w-11 h-11 rounded-lg flex items-center justify-center text-white/30 hover:text-expense hover:bg-white/5 transition">
                           <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M14.5 3a1 1 0 01-1 1H13v9a2 2 0 01-2 2H5a2 2 0 01-2-2V4h-.5a1 1 0 01-1-1V2a1 1 0 011-1H6a1 1 0 011-1h2a1 1 0 011 1h3.5a1 1 0 011 1v1zM4.118 4L4 4.059V13a1 1 0 001 1h6a1 1 0 001-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" clipRule="evenodd"/></svg>
                         </button>
                       </div>
@@ -328,7 +339,7 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Novo/Editar Cartão ── */}
       {showFormCartao && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}
@@ -341,7 +352,7 @@ export default function CartaoCredito({ month, year }) {
             </div>
             <div className="px-5 py-4 space-y-4">
               {/* Preview do cartão */}
-              <div className="rounded-2xl p-4 h-24 flex flex-col justify-between transition-all"
+              <div className="rounded-2xl p-4 h-24 flex flex-col justify-between transition-all cartao-cor"
                 style={{ background: `linear-gradient(135deg, ${formC.cor}, ${formC.cor}cc)` }}>
                 <p className="text-white font-bold">{formC.nome || 'Nome do cartão'}</p>
                 <p className="text-white/60 text-xs">{formC.bandeira} · Limite {fmt(parseFloat(formC.limite.replace(',','.')) || 0)}</p>
@@ -392,10 +403,10 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Novo Lançamento ── */}
       {showFormLanc && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden"
-            style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)' }}
+            style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}
             onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
               <button onClick={() => setShowFormLanc(false)} className="w-11 h-11 flex items-center justify-center rounded-lg text-white/40 hover:text-white text-xl">×</button>
@@ -447,9 +458,9 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Confirmar pagamento fatura ── */}
       {showPagar && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="modal-ov z-50">
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(10px)' }} />
-          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <p className="text-white font-semibold text-center mb-1">
               {faturaPaga ? 'Desmarcar pagamento?' : 'Confirmar pagamento?'}
             </p>
@@ -459,7 +470,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setShowPagar(false)} className="btn-ghost flex-1">Cancelar</button>
               <button onClick={marcarFaturaPaga} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: faturaPaga ? 'rgba(244,63,94,0.15)' : 'rgba(34,197,94,0.15)', color: faturaPaga ? '#f43f5e' : '#22c55e', border: `1px solid ${faturaPaga ? 'rgba(244,63,94,0.3)' : 'rgba(34,197,94,0.3)'}` }}>
+                style={{ background: faturaPaga ? 'rgba(244,63,94,0.15)' : 'rgba(34,197,94,0.15)', color: faturaPaga ? '#fb7185' : '#22c55e', border: `1px solid ${faturaPaga ? 'rgba(244,63,94,0.3)' : 'rgba(34,197,94,0.3)'}` }}>
                 {faturaPaga ? 'Desmarcar' : 'Confirmar'}
               </button>
             </div>
@@ -470,9 +481,9 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Confirmar remoção do cartão ── */}
       {confirmRemoverCartao && cartaoSelecionado && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="modal-ov z-50">
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(10px)' }} />
-          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <p className="text-white font-semibold text-center mb-1">Remover cartão?</p>
             <p className="text-white/50 text-xs text-center mb-5">
               "{cartaoSelecionado.nome}" e todos os lançamentos associados a ele serão excluídos permanentemente. Essa ação não pode ser desfeita.
@@ -480,7 +491,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setConfirmRemoverCartao(false)} className="btn-ghost flex-1">Cancelar</button>
               <button onClick={() => removerCartao(cartaoSelecionado.id)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: 'rgba(244,63,94,0.15)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.3)' }}>
+                style={{ background: 'rgba(244,63,94,0.15)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.3)' }}>
                 Remover
               </button>
             </div>

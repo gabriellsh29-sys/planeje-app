@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
+import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const RECEITAS_KEY  = 'financeiro_receitas';
 const CAT_KEY       = 'financeiro_categorias_receita';
@@ -166,9 +169,9 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
   const [per, setPer] = useState(periodicidade);
   const concluir = () => { onChange({ parcelaInicial: pi, totalParcelas: tp, periodicidade: per }); onClose(); };
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div className="modal-ov modal-ov--sheet z-[60]">
       <div className="absolute inset-0 bg-black/60" style={{ backdropFilter: 'blur(8px)' }} />
-      <div className="relative w-full max-w-sm card-premium overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+      <div className="relative w-full max-w-sm card-premium overflow-hidden animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <button onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition">
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
@@ -191,80 +194,11 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
   );
 }
 
-function DropdownSelect({ id, label, options, selected, onToggle, openDropdown, setOpenDropdown, onSelectAll, selectAllLabel }) {
-  const ref = useRef(null);
-  const isOpen = openDropdown === id;
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpenDropdown(null); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [setOpenDropdown]);
-  const labelOf = (val) => options.find(o => o.val === val)?.label ?? val;
-  const displayLabel = selected.length === 0 ? label
-    : selected.length === 1 ? labelOf(selected[0])
-    : `${labelOf(selected[0])} +${selected.length - 1}`;
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpenDropdown(isOpen ? null : id)}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-        style={selected.length > 0
-          ? { background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }
-          : { background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.08)' }
-        }>
-        <span className="max-w-[120px] truncate">{displayLabel}</span>
-        <svg viewBox="0 0 20 20" fill="currentColor" className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}><path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
-      </button>
-      {isOpen && (
-        <div className="absolute top-full left-0 mt-1 z-50 rounded-xl py-1 min-w-[200px] flex flex-col"
-          style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 16px 40px rgba(0,0,0,0.6)', maxHeight: 260 }}>
-          <p className="px-3 pt-2 pb-1 text-[9px] uppercase tracking-widest font-bold text-white/40 flex-shrink-0">{label}</p>
-          {selected.length > 0 && (
-            <button onClick={() => onToggle(null)}
-              className="w-full text-left px-3 py-1.5 text-[11px] text-expense hover:bg-white/5 transition flex-shrink-0">
-              Limpar seleção
-            </button>
-          )}
-          <div className="overflow-y-auto">
-          {onSelectAll && (
-            <label onMouseDown={e => { e.preventDefault(); onSelectAll(); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={selected.length === 0
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {selected.length === 0 && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${selected.length === 0 ? 'text-white font-medium' : 'text-white/70'}`}>{selectAllLabel || 'Todos'}</span>
-            </label>
-          )}
-          {options.map(opt => (
-            <label key={opt.val} onMouseDown={e => { e.preventDefault(); onToggle(opt.val); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition">
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={selected.includes(opt.val)
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {selected.includes(opt.val) && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${selected.includes(opt.val) ? 'text-white font-medium' : 'text-white/70'}`}>{opt.label}</span>
-            </label>
-          ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
+// Seleção múltipla com confirmação explícita: marcar itens só atualiza um
+// rascunho local (draft); o filtro de verdade (selected, do componente pai)
+// só muda quando o usuário aperta "OK". Clicar fora ou reabrir sem confirmar
+// descarta o rascunho — evita que cada clique individual já feche/aplique o
+// dropdown, que é o que impedia escolher vários meses de uma vez.
 function AcoesMenu({ onEdit, onPagamentoParcial, onDuplicar, onExcluir, vencimentoAtual, openUp }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('main'); // main | duplicar | data
@@ -389,10 +323,6 @@ export default function Receitas({ month, year }) {
 
   useLockBodyScroll(showForm || showParcelas || !!efetivId || !!pendingEdit);
 
-  const toggleFilter = (arr, setArr, val) => {
-    setArr(prev => prev.includes(val) ? prev.filter(x => x !== val) : [...prev, val]);
-  };
-
   // Data efetiva da receita no mês/ano visualizado (usada pelo filtro de dia).
   const dataEfetivaMes = (r, month, year) => {
     const campos = getCamposMesReceita(r, month, year);
@@ -513,8 +443,10 @@ export default function Receitas({ month, year }) {
       }
     }
     item = { ...item, updatedAt: new Date().toISOString() };
+    const antesDesfazer = editId ? lerItem(RECEITAS_KEY, editId) : null;
     const updated = editId ? receitas.map(r => r.id === editId ? item : r) : [item, ...receitas];
     setReceitas(updated); saveReceitas(updated);
+    registrarDesfazer(editId ? 'Lançamento atualizado' : 'Lançamento criado', [{ chave: RECEITAS_KEY, id: item.id, antes: antesDesfazer }]);
     setShowForm(false); setForm(emptyForm()); setEditId(null); setEditMes(null); setEditAno(null); setPendingEdit(null);
   };
 
@@ -529,6 +461,8 @@ export default function Receitas({ month, year }) {
 
   const confirmarEfetivar = () => {
     const mes = efetivandoMes ?? lm, ano = efetivandoAno ?? ly;
+    const idDesfazer = efetivId;
+    const antesDesfazer = lerItem(RECEITAS_KEY, idDesfazer);
     const updated = receitas.map(r => {
       if (r.id !== efetivId) return r;
       if (r.recorrencia === 'fixa' || r.recorrencia === 'parcelar') {
@@ -545,6 +479,7 @@ export default function Receitas({ month, year }) {
       return { ...r, recebida: true, recebimentoData: efDate, valorRecebido: parseFloat(String(efValor).replace(/\./g,'').replace(',','.')) || parcelaValor(r), updatedAt: new Date().toISOString() };
     });
     setReceitas(updated); saveReceitas(updated); setEfetivId(null); setEfetivandoMes(null); setEfetivandoAno(null);
+    registrarDesfazer('Recebimento confirmado', [{ chave: RECEITAS_KEY, id: idDesfazer, antes: antesDesfazer }]);
   };
 
   const desfazer = (id, mes = lm, ano = ly) => {
@@ -567,7 +502,11 @@ export default function Receitas({ month, year }) {
     setReceitas(updated); saveReceitas(updated);
   };
 
-  const remover = (id) => { const u = receitas.filter(r => r.id !== id); setReceitas(u); saveReceitas(u); setConfirmId(null); };
+  const remover = (id) => {
+    const antesDesfazer = lerItem(RECEITAS_KEY, id);
+    const u = receitas.filter(r => r.id !== id); setReceitas(u); saveReceitas(u); setConfirmId(null);
+    registrarDesfazer('Lançamento excluído', [{ chave: RECEITAS_KEY, id, antes: antesDesfazer }]);
+  };
 
   const duplicar = (r, dataStr, mes = lm, ano = ly) => {
     const campos = getCamposMesReceita(r, mes, ano);
@@ -580,6 +519,7 @@ export default function Receitas({ month, year }) {
     };
     const updated = [novo, ...receitas];
     setReceitas(updated); saveReceitas(updated);
+    registrarDesfazer('Lançamento duplicado', [{ chave: RECEITAS_KEY, id: novo.id, antes: null }]);
   };
   const openEdit = (r, mes = lm, ano = ly) => {
     const campos = getCamposMesReceita(r, mes, ano);
@@ -715,43 +655,43 @@ export default function Receitas({ month, year }) {
 
       {/* Período — seleção múltipla; vazio = Todos */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <DropdownSelect
+        <FiltroMulti
           id="mes" label="Todos os meses"
           options={MONTHS_LABEL.map((l, i) => ({ val: String(i + 1), label: l }))}
           selected={selectedMonths}
-          onToggle={(val) => val === null ? setSelectedMonths([String(month || now.getMonth() + 1)]) : toggleFilter(selectedMonths, setSelectedMonths, val)}
-          onSelectAll={() => setSelectedMonths([])}
+          onApply={setSelectedMonths}
           selectAllLabel="Todos"
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
-        <DropdownSelect
+        <FiltroMulti
           id="ano" label="Todos os anos"
           options={anosDisponiveis.map(yr => ({ val: String(yr), label: String(yr) }))}
           selected={selectedYears}
-          onToggle={(val) => val === null ? setSelectedYears([String(year || now.getFullYear())]) : toggleFilter(selectedYears, setSelectedYears, val)}
+          onApply={setSelectedYears}
+          selectAllLabel="Todos"
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
 
-        <DropdownSelect
+        <FiltroMulti
           id="cat" label="Categoria"
           options={[...new Set([...categorias, ...receitas.map(r => r.categoria).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => ({ val: c, label: c }))}
           selected={filterCategorias}
-          onToggle={(val) => val === null ? setFilterCategorias([]) : toggleFilter(filterCategorias, setFilterCategorias, val)}
+          onApply={setFilterCategorias}
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
 
-        <DropdownSelect
+        <FiltroMulti
           id="dia" label="Dia"
           options={Array.from({ length: 31 }, (_, i) => { const n = String(i + 1); return { val: n, label: `Dia ${n}` }; })}
           selected={filterDias}
-          onToggle={(val) => val === null ? setFilterDias([]) : toggleFilter(filterDias, setFilterDias, val)}
+          onApply={setFilterDias}
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
 
         {activeCount > 0 && (
           <button onClick={() => { setFilterCategorias([]); setFilterDias([]); }}
             className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-            style={{ background: 'rgba(244,63,94,0.08)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.2)' }}>
+            style={{ background: 'rgba(244,63,94,0.08)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.2)' }}>
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
             Limpar ({activeCount})
           </button>
@@ -791,13 +731,7 @@ export default function Receitas({ month, year }) {
                 <div className="px-4 pt-3.5 pb-3">
                   {/* Linha 1: ícone + nome + valor */}
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: st.recebida ? 'rgba(34,197,94,0.15)' : 'rgba(34,197,94,0.08)' }}>
-                      <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"
-                        style={{ color: '#22c55e', transform: 'rotate(-45deg)' }}>
-                        <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                      </svg>
-                    </div>
+                    <IconeLancamento categoria={campos.categoria} nome={campos.nome} estado={st.recebida ? 'pago' : undefined} />
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm font-semibold truncate ${st.recebida ? 'text-white/60 line-through' : 'text-white'}`}>
                         {campos.nome}
@@ -889,7 +823,7 @@ export default function Receitas({ month, year }) {
 
       {/* Modal formulário */}
       {showForm && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl overflow-x-hidden overflow-y-auto"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '92vh' }}
@@ -979,7 +913,19 @@ export default function Receitas({ month, year }) {
                           style={{ background: 'rgba(34,197,94,0.04)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
                           <div className="flex items-center gap-2">
                             <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-income"><path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd"/></svg>
-                            <span className="text-white text-sm">Parcela {form.parcelaInicial}/{form.totalParcelas} · {form.periodicidade}</span>
+                            <span className="text-white text-sm">
+                              Parcela {(() => {
+                                // Mostra a parcela DESTE mês sendo editado, não o número-base
+                                // da receita (sempre o da 1ª parcela) — senão parece que está
+                                // editando o lançamento inteiro desde o início, mesmo ao abrir
+                                // a edição a partir de uma parcela já recebida no meio/fim da série.
+                                if (!editId) return form.parcelaInicial;
+                                const original = receitas.find(x => x.id === editId);
+                                if (!original) return form.parcelaInicial;
+                                const info = parcelaInfo(original, editMes ?? lm, editAno ?? ly);
+                                return info ? info.parcelaAtual : form.parcelaInicial;
+                              })()}/{form.totalParcelas} · {form.periodicidade}
+                            </span>
                           </div>
                           <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-white/40"><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/></svg>
                         </button>
@@ -1041,9 +987,9 @@ export default function Receitas({ month, year }) {
         const original = receitas.find(x => x.id === editId);
         const tipo = original?.recorrencia === 'fixa' ? 'fixa' : 'parcelada';
         return createPortal(
-          <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
+          <div className="modal-ov z-[80]">
             <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
-            <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" onClick={e => e.stopPropagation()}>
+            <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
               <h3 className="text-white font-bold text-base mb-2">Como deseja aplicar essas alterações?</h3>
               <p className="text-white/60 text-sm mb-4">
                 Essa é uma receita {tipo} e você pode escolher entre aplicar essas alterações apenas para o mês selecionado ({MONTHS_LABEL[(editMes ?? lm) - 1].toLowerCase()}) ou dele em diante.
@@ -1064,9 +1010,9 @@ export default function Receitas({ month, year }) {
 
       {/* Modal confirmar recebimento */}
       {efetivId && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+        <div className="modal-ov z-[70]">
           <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
-          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <h3 className="text-white font-semibold mb-1">Confirmar recebimento</h3>
             <p className="text-white/40 text-xs mb-4">Informe a data e o valor recebido</p>
             <div className="mb-3">

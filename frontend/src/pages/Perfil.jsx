@@ -197,7 +197,8 @@ function DadosTab() {
           style={{ background: 'rgba(34,197,94,0.12)', border: '2px solid rgba(34,197,94,0.3)' }}>
           <span className="text-accent text-3xl font-bold">{(nome || user?.email || '?').charAt(0).toUpperCase()}</span>
           {avatarUrl && (
-            <img src={avatarUrl} alt="Foto de perfil" loading="eager" decoding="async"
+            <img src={avatarUrl} alt="Foto de perfil" loading="eager" decoding="async" fetchpriority="high"
+              ref={el => { if (el && el.complete && el.naturalWidth > 0) setAvatarLoaded(true); }}
               onLoad={() => setAvatarLoaded(true)}
               className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
               style={{ opacity: avatarLoaded ? 1 : 0 }} />
@@ -267,9 +268,9 @@ function DadosTab() {
       </div>
 
       {showExcluirModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="modal-ov z-50">
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
-          <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-text-1 font-bold text-base">Excluir conta</h3>
               <button onClick={() => setShowExcluirModal(false)}

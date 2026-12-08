@@ -206,3 +206,145 @@
 .recharts-surface {
   outline: none !important;
 }
+
+/* ───────────────────────── Janelas (modais) e teclado ─────────────────────────
+   .modal-ov  = camada da janela. Ocupa SÓ a área visível (descontando o teclado do celular),
+                então nada passa da tela nem fica atrás do teclado.
+   --sheet    = no celular a janela vira folha que sobe de baixo (fácil de alcançar com o polegar);
+                no tablet/computador continua centralizada.
+   Os filhos que não são o fundo (.absolute) são o painel: rolam por dentro quando não cabem. */
+.modal-ov {
+  position: fixed;
+  left: 0; right: 0;
+  top: var(--vv-top, 0px);
+  height: var(--vv-h, 100dvh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.modal-ov > :not(.absolute) {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* largura máxima com prioridade BAIXA: as classes max-w-* de cada janela continuam valendo; isto só
+   impede que uma janela de largura fixa (ex.: w-[340px]) passe da borda em telas de 320px. */
+@layer components {
+  .modal-ov > :where(:not(.absolute)) { max-width: 100%; }
+}
+@media (max-width: 639px) {
+  .modal-ov--sheet {
+    align-items: flex-end;
+    padding: max(8px, env(safe-area-inset-top)) 0 0;
+  }
+  .modal-ov--sheet > :not(.absolute) {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 100% !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 1.5rem !important;
+    border-top-right-radius: 1.5rem !important;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  /* alça que indica "dá para arrastar/fechar" */
+  .modal-ov--sheet > :not(.absolute)::before {
+    content: '';
+    display: block;
+    width: 38px; height: 4px;
+    margin: 8px auto 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+/* listas de escolha (categoria, filtros): nunca ocupam a tela toda, a página de trás continua à vista */
+@media (max-width: 639px) {
+  .modal-ov--sheet > .modal-lista { max-height: 78% !important; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-ov--sheet > :not(.absolute) { animation: none !important; }
+}
+
+/* Campos: no celular o iOS dá zoom em qualquer campo com fonte menor que 16px e a tela "passa
+   da borda". Data/hora do iOS têm largura própria e estouravam a coluna. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+  .input-premium { min-height: 3rem; }
+}
+input[type="date"], input[type="time"], input[type="month"], input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.2em; }
+.grid > *, .flex > .flex-1 { min-width: 0; }
+
+/* Teclado aberto: esconde a barra inferior e o botão (+), que ficavam boiando por cima do teclado
+   e cobrindo o que a pessoa digita; o conteúdo ganha espaço para rolar até o fim. */
+html.kb-open nav.fixed.bottom-0,
+html.kb-open .fab-safe,
+html.kb-open .fab-safe-lg { display: none !important; }
+html.kb-open .pb-kb { padding-bottom: calc(var(--kb, 0px) + 1rem) !important; }
+
+/* Teclado aberto dentro da lista de categorias: some o título (a alça e o campo de busca bastam)
+   para sobrar mais espaço para os resultados. */
+html.kb-open .modal-ov--sheet .sd-titulo { display: none; }
+@media (pointer: coarse) {
+  input[type="date"].input-premium, input[type="time"].input-premium { height: 3rem; }
+}
+
+/* Aviso "Desfazer" */
+.desfazer-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex; align-items: center; gap: 4px;
+  max-width: calc(100vw - 24px);
+  padding: 4px 4px 4px 16px;
+  border-radius: 14px;
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  animation: toast-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (min-width: 768px) { .desfazer-toast { bottom: 1.5rem; } }
+.desfazer-msg { color: #e2e8f0; font-size: 0.8125rem; font-weight: 500; padding-right: 8px; }
+.desfazer-btn {
+  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  color: #22c55e; font-weight: 700; font-size: 0.8125rem; background: rgba(34, 197, 94, 0.12);
+}
+.desfazer-btn:active { transform: scale(0.97); }
+.desfazer-barra {
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  background: #22c55e; transform-origin: left; animation: toast-barra linear forwards;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toast-barra { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+html.kb-open .desfazer-toast { display: none; }
+@media (prefers-reduced-motion: reduce) { .desfazer-toast, .desfazer-barra { animation: none; } }
+
+/* troca suave entre os temas (só enquanto a classe existe, para não pesar no uso normal) */
+html.tema-trans, html.tema-trans body, html.tema-trans * { transition: background-color .25s ease, color .25s ease, border-color .25s ease !important; }
+
+/* Ícone de lançamento: círculo neutro + selo de estado (substitui as setas coloridas) */
+.ic-lanc { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.16); }
+.ic-lanc-selo { border: 2px solid #131c2e; }
+.ic-lanc-selo--ok { background: #22c55e; color: #052e16; }
+.ic-lanc-selo--atraso { background: #f59e0b; color: #422006; }
+.desfazer-msg { white-space: nowrap; }

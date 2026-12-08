@@ -1,10 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
+import BarraProgresso from '../components/BarraProgresso';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
+import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 import { ordenarAZ } from '../lib/categorias';
+import { lerItem, registrarDesfazer } from '../lib/desfazer';
 
 const fmt = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
 const fmtDate = (d) => {
@@ -37,6 +41,17 @@ function parcelaAbrangeMs(d, month, year) {
   const fim = inicio + ((d.totalParcelas || 1) - 1);
   const atual = year * 12 + (month - 1);
   return atual >= inicio && atual <= fim;
+}
+
+// Número da parcela NAQUELE mês específico — d.parcelaInicial é só a âncora base
+// (sempre o número da 1ª parcela cadastrada); cada mês seguinte soma 1 a partir
+// dela. Usar d.parcelaInicial direto (sem esse deslocamento) faz qualquer tela
+// mostrar sempre a mesma parcela (normalmente "1"), não importa o mês visto.
+function parcelaAtualMes(d, month, year) {
+  if (!d.vencimento) return d.parcelaInicial || 1;
+  const [vy, vm] = d.vencimento.split('-').map(Number);
+  const offset = (year * 12 + (month - 1)) - (vy * 12 + (vm - 1));
+  return (d.parcelaInicial || 1) + offset;
 }
 
 function filtrarPeriodo(dividas, month, year) {
@@ -223,9 +238,9 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
   const [per, setPer] = useState(periodicidade);
   const concluir = () => { onChange({ parcelaInicial: pi, totalParcelas: tp, periodicidade: per }); onClose(); };
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div className="modal-ov modal-ov--sheet z-[60]">
       <div className="absolute inset-0 bg-black/60" style={{ backdropFilter: 'blur(8px)' }} />
-      <div className="relative w-full max-w-sm card-premium overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+      <div className="relative w-full max-w-sm card-premium overflow-hidden animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <button onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded-lg text-text-3 hover:text-text-1 hover:bg-white/5 transition">
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
@@ -250,80 +265,11 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
 
 const MONTHS_LABEL = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
-function DropdownSelect({ id, label, options, selected, onToggle, openDropdown, setOpenDropdown, onSelectAll, selectAllLabel }) {
-  const ref = useRef(null);
-  const isOpen = openDropdown === id;
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpenDropdown(null); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [setOpenDropdown]);
-  const labelOf = (val) => options.find(o => o.val === val)?.label ?? val;
-  const displayLabel = selected.length === 0 ? label
-    : selected.length === 1 ? labelOf(selected[0])
-    : `${labelOf(selected[0])} +${selected.length - 1}`;
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpenDropdown(isOpen ? null : id)}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-        style={selected.length > 0
-          ? { background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }
-          : { background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.08)' }
-        }>
-        <span className="max-w-[120px] truncate">{displayLabel}</span>
-        <svg viewBox="0 0 20 20" fill="currentColor" className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}><path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
-      </button>
-      {isOpen && (
-        <div className="absolute top-full left-0 mt-1 z-50 rounded-xl py-1 min-w-[200px] flex flex-col"
-          style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 16px 40px rgba(0,0,0,0.6)', maxHeight: 260 }}>
-          <p className="px-3 pt-2 pb-1 text-[9px] uppercase tracking-widest font-bold text-text-3 flex-shrink-0">{label}</p>
-          {selected.length > 0 && (
-            <button onClick={() => onToggle(null)}
-              className="w-full text-left px-3 py-1.5 text-[11px] text-expense hover:bg-white/5 transition flex-shrink-0">
-              Limpar seleção
-            </button>
-          )}
-          <div className="overflow-y-auto">
-          {onSelectAll && (
-            <label onMouseDown={e => { e.preventDefault(); onSelectAll(); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={selected.length === 0
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {selected.length === 0 && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${selected.length === 0 ? 'text-text-1 font-medium' : 'text-text-2'}`}>{selectAllLabel || 'Todos'}</span>
-            </label>
-          )}
-          {options.map(opt => (
-            <label key={opt.val} onMouseDown={e => { e.preventDefault(); onToggle(opt.val); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition">
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={selected.includes(opt.val)
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {selected.includes(opt.val) && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${selected.includes(opt.val) ? 'text-text-1 font-medium' : 'text-text-2'}`}>{opt.label}</span>
-            </label>
-          ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
+// Seleção múltipla com confirmação explícita: marcar itens só atualiza um
+// rascunho local (draft); o filtro de verdade (selected, do componente pai)
+// só muda quando o usuário aperta "OK". Clicar fora ou reabrir sem confirmar
+// descarta o rascunho — evita que cada clique individual já feche/aplique o
+// dropdown, que é o que impedia escolher vários meses de uma vez.
 function AcoesMenu({ onEdit, onPagamentoParcial, onDuplicar, onExcluir, vencimentoAtual, openUp }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('main'); // main | duplicar | data
@@ -587,8 +533,10 @@ export default function Dividas({ month, year }) {
     }
 
     item = { ...item, updatedAt: new Date().toISOString() };
+    const antesDesfazer = editId ? lerItem(DIVIDA_KEY, editId) : null;
     const updated = editId ? dividas.map(d => d.id === editId ? item : d) : [item, ...dividas];
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer(editId ? 'Lançamento atualizado' : 'Lançamento criado', [{ chave: DIVIDA_KEY, id: item.id, antes: antesDesfazer }]);
     setShowForm(false); setForm(emptyForm()); setEditId(null); setEditMes(null); setEditAno(null); setPendingEdit(null);
   };
 
@@ -610,6 +558,8 @@ export default function Dividas({ month, year }) {
     if (!efetivandoId) return;
     const mes = efetivandoMes ?? m, ano = efetivandoAno ?? y;
     const valorDigitado = parseFloat(String(efetivValor).replace(/\./g,'').replace(',','.')) || 0;
+    const idDesfazer = efetivandoId;
+    const antesDesfazer = lerItem(DIVIDA_KEY, idDesfazer);
     const updated = dividas.map(d => {
       if (d.id !== efetivandoId) return d;
       const total = parcelaValorMes(d, mes, ano);
@@ -622,6 +572,7 @@ export default function Dividas({ month, year }) {
       return aplicarStatusMes(d, mes, ano, { pago, pagamentoData: efetivDate, valorPago: novoValorPago });
     });
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer('Pagamento registrado', [{ chave: DIVIDA_KEY, id: idDesfazer, antes: antesDesfazer }]);
     setEfetivandoId(null); setEfetivandoMes(null); setEfetivandoAno(null); setEfetivQuitar(false);
   };
 
@@ -634,8 +585,10 @@ export default function Dividas({ month, year }) {
   };
 
   const remove = (id) => {
+    const antesDesfazer = lerItem(DIVIDA_KEY, id);
     const updated = dividas.filter(d => d.id !== id);
     setDividas(updated); saveDividas(updated); setConfirmId(null);
+    registrarDesfazer('Lançamento excluído', [{ chave: DIVIDA_KEY, id, antes: antesDesfazer }]);
   };
 
   const duplicar = (d, dataStr, mes = m, ano = y) => {
@@ -654,6 +607,7 @@ export default function Dividas({ month, year }) {
     };
     const updated = [novo, ...dividas];
     setDividas(updated); saveDividas(updated);
+    registrarDesfazer('Lançamento duplicado', [{ chave: DIVIDA_KEY, id: novo.id, antes: null }]);
   };
 
   const openEdit = (d, mes = m, ano = y) => {
@@ -720,10 +674,6 @@ export default function Dividas({ month, year }) {
     if (!d.recorrencia || d.recorrencia === 'nao') return null;
     if (d.recorrencia === 'fixa') return `Fixa ${d.periodicidade || 'Mensal'}`;
     return `${d.parcelaInicial}/${d.totalParcelas}x ${d.periodicidade || 'Mensal'}`;
-  };
-
-  const toggleFilter = (arr, setArr, val) => {
-    setArr(prev => prev.includes(val) ? prev.filter(x => x !== val) : [...prev, val]);
   };
 
   // "Pagas" usa a lista por fluxo de caixa (dividasPagasNoMes); "Todas"/"Pendentes"
@@ -840,9 +790,9 @@ export default function Dividas({ month, year }) {
           <button key={val} onClick={() => setFilter(val)}
             className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
             style={filter === val ? {
-              background: val === 'pagas' ? 'rgba(34,197,94,0.12)' : val === 'pendentes' ? 'rgba(244,63,94,0.1)' : 'rgba(201,168,76,0.1)',
-              color: val === 'pagas' ? '#22c55e' : val === 'pendentes' ? '#f43f5e' : '#c9a84c',
-              border: `1px solid ${val === 'pagas' ? 'rgba(34,197,94,0.2)' : val === 'pendentes' ? 'rgba(244,63,94,0.2)' : 'rgba(201,168,76,0.2)'}`,
+              background: val === 'pagas' ? 'rgba(34,197,94,0.12)' : val === 'pendentes' ? 'rgba(244,63,94,0.1)' : 'rgba(148,163,184,0.1)',
+              color: val === 'pagas' ? '#22c55e' : val === 'pendentes' ? '#fb7185' : '#cbd5e1',
+              border: `1px solid ${val === 'pagas' ? 'rgba(34,197,94,0.2)' : val === 'pendentes' ? 'rgba(244,63,94,0.2)' : 'rgba(148,163,184,0.2)'}`,
             } : { color: 'rgba(255,255,255,0.45)', border: '1px solid transparent' }}
           >{label}</button>
         ))}
@@ -855,25 +805,25 @@ export default function Dividas({ month, year }) {
           <div className="mb-4">
             <div className="flex flex-wrap items-center gap-2">
               {/* Mês e Ano — seleção múltipla; vazio = Todos */}
-              <DropdownSelect
+              <FiltroMulti
                 id="mes" label="Todos os meses"
                 options={MONTHS_LABEL.map((lbl, i) => ({ val: String(i + 1), label: lbl }))}
                 selected={selectedMonths}
-                onToggle={(val) => val === null ? setSelectedMonths([String(month || now.getMonth() + 1)]) : toggleFilter(selectedMonths, setSelectedMonths, val)}
-                onSelectAll={() => setSelectedMonths([])}
+                onApply={setSelectedMonths}
                 selectAllLabel="Todos"
                 openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
               />
-              <DropdownSelect
+              <FiltroMulti
                 id="ano" label="Todos os anos"
                 options={anosDisponiveis.map(yr => ({ val: String(yr), label: String(yr) }))}
                 selected={selectedYears}
-                onToggle={(val) => val === null ? setSelectedYears([String(year || now.getFullYear())]) : toggleFilter(selectedYears, setSelectedYears, val)}
+                onApply={setSelectedYears}
+                selectAllLabel="Todos"
                 openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
               />
 
               {/* Vencimento dropdown */}
-              <DropdownSelect
+              <FiltroMulti
                 id="venc" label="Vencimento"
                 options={[
                   { val: 'vencidas', label: 'Vencidas' },
@@ -881,25 +831,25 @@ export default function Dividas({ month, year }) {
                   { val: 'proximos7', label: 'Próximos 7 dias' },
                 ]}
                 selected={filterVencs}
-                onToggle={(val) => val === null ? setFilterVencs([]) : toggleFilter(filterVencs, setFilterVencs, val)}
+                onApply={setFilterVencs}
                 openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
               />
 
               {/* Categoria dropdown */}
-              <DropdownSelect
+              <FiltroMulti
                 id="cat" label="Categoria"
                 options={[...new Set([...categorias, ...dividas.map(d => d.categoria).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => ({ val: c, label: c }))}
                 selected={filterCategorias}
-                onToggle={(val) => val === null ? setFilterCategorias([]) : toggleFilter(filterCategorias, setFilterCategorias, val)}
+                onApply={setFilterCategorias}
                 openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
               />
 
               {/* Dia dropdown */}
-              <DropdownSelect
+              <FiltroMulti
                 id="dia" label="Dia"
                 options={Array.from({ length: 31 }, (_, i) => { const n = String(i + 1); return { val: n, label: `Dia ${n}` }; })}
                 selected={filterDias}
-                onToggle={(val) => val === null ? setFilterDias([]) : toggleFilter(filterDias, setFilterDias, val)}
+                onApply={setFilterDias}
                 openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
               />
 
@@ -907,7 +857,7 @@ export default function Dividas({ month, year }) {
               {activeCount > 0 && (
                 <button onClick={() => { setFilterCategorias([]); setFilterVencs([]); setFilterDias([]); }}
                   className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-                  style={{ background: 'rgba(244,63,94,0.08)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.2)' }}>
+                  style={{ background: 'rgba(244,63,94,0.08)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.2)' }}>
                   <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
                   Limpar ({activeCount})
                 </button>
@@ -958,12 +908,7 @@ export default function Dividas({ month, year }) {
             // por atraso), mostra o que REALMENTE saiu da conta, não o previsto.
             const valorPrevisto = parcelaValorMes(d, d._m, d._y);
             const valorExibido = st.pago && st.valorPago != null ? st.valorPago : valorPrevisto;
-            const parcelaAtual = (() => {
-              if (!isParcelada || !d.vencimento) return d.parcelaInicial || 1;
-              const [vy, vm] = d.vencimento.split('-').map(Number);
-              const offset = (d._y * 12 + (d._m - 1)) - (vy * 12 + (vm - 1));
-              return (d.parcelaInicial || 1) + offset;
-            })();
+            const parcelaAtual = isParcelada ? parcelaAtualMes(d, d._m, d._y) : (d.parcelaInicial || 1);
             const pct = isParcelada && d.totalParcelas > 0
               ? Math.round((parcelaAtual - 1 + (st.pago ? 1 : 0)) / d.totalParcelas * 100)
               : 0;
@@ -971,8 +916,8 @@ export default function Dividas({ month, year }) {
             // vermelho de alerta em vez de dourado — mesmo com % alto (ex: 6 de 7),
             // dourado passava a impressão de que já estava tudo certo, quando na
             // verdade ainda falta efetivar o pagamento desta parcela específica.
-            const pctColor = !st.pago ? '#f43f5e' : (pct === 100 ? '#22c55e' : '#c9a84c');
-            const valorColor = st.pago ? '#22c55e' : vencida ? '#f59e0b' : '#f43f5e';
+            const pctColor = pct === 100 ? '#4ade80' : '#5eead4';
+            const valorColor = st.pago ? '#22c55e' : vencida ? '#fbbf24' : '#fb7185';
 
             return (
               <div key={`${d.id}_${d._m}_${d._y}`} className="card-premium cursor-pointer transition-all active:scale-[0.99]"
@@ -982,27 +927,9 @@ export default function Dividas({ month, year }) {
 
                   {/* ── Linha 1: ícone + nome + valor ── */}
                   <div className="flex items-start gap-3">
-                    {/* Ícone seta */}
+                    {/* Ícone da categoria + selo de estado */}
                     <div className="flex-shrink-0 mt-0.5">
-                      {st.pago ? (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(34,197,94,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#22c55e', transform: 'rotate(-45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      ) : vencida ? (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(245,158,11,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#f59e0b', transform: 'rotate(45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(244,63,94,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#f43f5e', transform: 'rotate(45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      )}
+                      <IconeLancamento categoria={campos.categoria} nome={campos.nome} estado={st.pago ? 'pago' : vencida ? 'vencida' : undefined} />
                     </div>
 
                     {/* Nome + meta */}
@@ -1015,19 +942,19 @@ export default function Dividas({ month, year }) {
                         <span className="text-[10px] text-white/70">{campos.categoria}</span>
                         {isFixa && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(201,168,76,0.12)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                            style={{ background: 'rgba(148,163,184,0.12)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                             Fixa · {d.periodicidade || 'Mensal'}
                           </span>
                         )}
                         {isParcelada && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(201,168,76,0.12)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                            style={{ background: 'rgba(148,163,184,0.12)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                             {parcelaAtual}/{d.totalParcelas}x · {d.periodicidade || 'Mensal'}
                           </span>
                         )}
                         {vencida && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.2)' }}>
+                            style={{ background: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.2)' }}>
                             Vencida
                           </span>
                         )}
@@ -1049,10 +976,10 @@ export default function Dividas({ month, year }) {
                   {/* ── Linha 3: vencimento ── */}
                   {vencAjustado && (
                     <div className="flex items-center gap-1.5 mt-2 ml-12">
-                      <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 flex-shrink-0" style={{ color: vencida ? '#f59e0b' : 'rgba(255,255,255,0.35)' }}>
+                      <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 flex-shrink-0" style={{ color: vencida ? '#fbbf24' : 'rgba(255,255,255,0.35)' }}>
                         <path d="M3.5 0a.5.5 0 01.5.5V1h8V.5a.5.5 0 011 0V1h1a2 2 0 012 2v11a2 2 0 01-2 2H2a2 2 0 01-2-2V3a2 2 0 012-2h1V.5a.5.5 0 01.5-.5zM1 4v10a1 1 0 001 1h12a1 1 0 001-1V4H1z"/>
                       </svg>
-                      <span className="text-[11px] font-medium" style={{ color: vencida ? '#f59e0b' : 'rgba(255,255,255,0.8)' }}>
+                      <span className="text-[11px] font-medium" style={{ color: vencida ? '#fbbf24' : 'rgba(255,255,255,0.8)' }}>
                         Venc: {fmtDate(vencAjustado)}
                       </span>
                       {st.pago && st.pagamentoData && (
@@ -1084,9 +1011,7 @@ export default function Dividas({ month, year }) {
                         <span className="text-[10px] text-white/70">{parcelaAtual - 1 + (st.pago ? 1 : 0)} de {d.totalParcelas} pagas</span>
                         <span className="text-[10px] font-semibold" style={{ color: pctColor }}>{pct}%</span>
                       </div>
-                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pctColor }} />
-                      </div>
+                      <BarraProgresso pct={pct} estado={pct === 100 ? 'ok' : 'teal'} altura={6} />
                     </div>
                   )}
 
@@ -1109,7 +1034,7 @@ export default function Dividas({ month, year }) {
                       {confirmId === `${d.id}_${d._m}_${d._y}` ? (
                         <div className="flex items-center gap-1">
                           <span className="text-text-3 text-[11px]">Excluir?</span>
-                          <button onClick={() => remove(d.id)} className="text-expense text-xs font-bold px-2 py-1 rounded-lg" style={{ background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.2)' }}>✓</button>
+                          <button onClick={() => remove(d.id)} className="text-expense text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.2)' }}>✓</button>
                           <button onClick={() => setConfirmId(null)} className="text-white/40 text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }}>✕</button>
                         </div>
                       ) : (
@@ -1156,15 +1081,17 @@ export default function Dividas({ month, year }) {
         // (ex: juros por atraso), mostra o que REALMENTE saiu da conta, não o previsto.
         const pvExibido = st.pago && st.valorPago != null ? st.valorPago : pv;
 
-        // Progresso parcelamento
-        const parcelasPagas = isParcelada ? (d.parcelaInicial - 1 + (st.pago ? 1 : 0)) : 0;
+        // Progresso parcelamento — usa a parcela DESTE mês (dm/dy), não o número-base
+        // da dívida (que é sempre o da 1ª parcela cadastrada, ex: "1").
+        const parcelaAtualDetalhe = isParcelada ? parcelaAtualMes(d, dm, dy) : (d.parcelaInicial || 1);
+        const parcelasPagas = isParcelada ? (parcelaAtualDetalhe - 1 + (st.pago ? 1 : 0)) : 0;
         const parcelasPendentes = isParcelada ? (d.totalParcelas - parcelasPagas) : 0;
         const valorEfetivado = isParcelada ? parcelasPagas * pv : (st.pago ? pv : 0);
         const valorPendente = isParcelada ? parcelasPendentes * pv : (st.pago ? 0 : pv);
         const progressPct = isParcelada && d.totalParcelas > 0 ? Math.round(parcelasPagas / d.totalParcelas * 100) : 0;
         // Mesma regra da lista: enquanto a parcela atual não for paga, cor de alerta
         // em vez de dourado — evita dar a impressão de que já está tudo em dia.
-        const progressColor = !st.pago ? '#f43f5e' : (progressPct === 100 ? '#22c55e' : '#c9a84c');
+        const progressColor = progressPct === 100 ? '#4ade80' : '#5eead4';
 
         // Dias de atraso
         let diasAtraso = 0;
@@ -1178,7 +1105,7 @@ export default function Dividas({ month, year }) {
         const situacaoColor = st.pago ? 'text-income' : vencida ? 'text-yellow-500' : 'text-text-2';
 
         return createPortal(
-          <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
             <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
             <div className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl overflow-hidden animate-scale-in"
               style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '92vh', overflowY: 'auto' }}
@@ -1237,7 +1164,7 @@ export default function Dividas({ month, year }) {
                 {isParcelada && (
                   <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.06)' }}>
                     <p className="text-text-3 text-[10px] font-semibold uppercase tracking-widest px-4 py-2.5" style={{ background: 'rgba(255,255,255,0.03)' }}>Parcelamento</p>
-                    <DetailRow label="Parcelas" value={<span className="font-semibold text-text-1">{d.parcelaInicial}/{d.totalParcelas}</span>} />
+                    <DetailRow label="Parcelas" value={<span className="font-semibold text-text-1">{parcelaAtualDetalhe}/{d.totalParcelas}</span>} />
                     <DetailRow label="Periodicidade" value={d.periodicidade || 'Mensal'} />
                     <DetailRow label="Valor total" value={<span className="font-semibold">{fmt(d.valor)}</span>} />
                     <div className="px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
@@ -1245,10 +1172,7 @@ export default function Dividas({ month, year }) {
                         <span className="text-text-3 text-xs">Efetivado / Pendente</span>
                         <span className="text-text-2 text-xs font-medium">{fmt(valorEfetivado)} / {fmt(valorPendente)}</span>
                       </div>
-                      <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                        <div className="h-full rounded-full transition-all"
-                          style={{ width: `${progressPct}%`, background: progressColor }} />
-                      </div>
+                      <BarraProgresso pct={progressPct} estado={progressPct === 100 ? 'ok' : 'teal'} altura={8} />
                       <div className="flex justify-between mt-1">
                         <span className="text-text-3 text-[10px]">{parcelasPagas} pagas</span>
                         <span className="text-[10px] font-medium" style={{ color: progressColor }}>{progressPct}%</span>
@@ -1296,7 +1220,7 @@ export default function Dividas({ month, year }) {
 
       {/* Form modal */}
       {showForm && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div
             className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl overflow-x-hidden overflow-y-auto"
@@ -1370,7 +1294,7 @@ export default function Dividas({ month, year }) {
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {ordenarAZ(categorias.filter(c => !CATEGORIAS_PADRAO.includes(c))).map(c => (
                       <div key={c} className="flex items-center gap-1 badge text-gold"
-                        style={{ background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.2)' }}>
+                        style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.2)' }}>
                         <span className="text-[10px]">{c}</span>
                         <button type="button" onClick={() => removerCategoria(c)} className="text-gold/50 hover:text-expense transition text-xs leading-none">×</button>
                       </div>
@@ -1407,7 +1331,18 @@ export default function Dividas({ month, year }) {
                           style={{ background: 'rgba(34,197,94,0.04)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
                           <div className="flex items-center gap-2">
                             <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-accent"><path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd"/></svg>
-                            <span className="text-text-1 text-sm">Parcela {form.parcelaInicial}/{form.totalParcelas} · {form.periodicidade}</span>
+                            <span className="text-text-1 text-sm">
+                              Parcela {(() => {
+                                // Mostra a parcela DESTE mês sendo editado, não o número-base da
+                                // dívida (que é sempre o da 1ª parcela) — senão parece que está
+                                // editando o lançamento inteiro desde o início, mesmo ao abrir
+                                // a edição a partir de uma parcela já paga no meio/fim da série.
+                                if (!editId) return form.parcelaInicial;
+                                const original = dividas.find(x => x.id === editId);
+                                if (!original) return form.parcelaInicial;
+                                return parcelaAtualMes(original, editMes ?? m, editAno ?? y);
+                              })()}/{form.totalParcelas} · {form.periodicidade}
+                            </span>
                           </div>
                           <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-text-3"><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/></svg>
                         </button>
@@ -1461,9 +1396,9 @@ export default function Dividas({ month, year }) {
         const original = dividas.find(x => x.id === editId);
         const tipo = original?.recorrencia === 'fixa' ? 'fixa' : 'parcelada';
         return createPortal(
-          <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
+          <div className="modal-ov z-[80]">
             <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
-            <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" onClick={e => e.stopPropagation()}>
+            <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
               <h3 className="text-text-1 font-bold text-base mb-2">Como deseja aplicar essas alterações?</h3>
               <p className="text-text-3 text-sm mb-4">
                 Essa é uma transação {tipo} e você pode escolher entre aplicar essas alterações apenas para o mês selecionado ({MONTHS_LABEL[(editMes ?? m) - 1].toLowerCase()}) ou dele em diante.
@@ -1501,9 +1436,9 @@ export default function Dividas({ month, year }) {
         const jaPago = st?.valorPago || 0;
         const restante = Math.max(total - jaPago, 0);
         return createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+        <div className="modal-ov z-[70]">
           <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
-          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'rgba(34,197,94,0.1)' }}>
                 <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 text-income"><path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd"/></svg>

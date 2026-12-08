@@ -3,6 +3,11 @@ import ReactDOM from 'react-dom/client';
 import * as Sentry from '@sentry/react';
 import App from './App';
 import './index.css';
+import './tema-claro.css';
+import './tema-escuro.css';
+import { iniciarViewport } from './lib/viewport';
+
+iniciarViewport();
 
 if (import.meta.env.VITE_SUPABASE_URL) {
   const link = document.createElement('link');
