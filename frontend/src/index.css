@@ -261,6 +261,10 @@
     background: rgba(255, 255, 255, 0.2);
   }
 }
+/* listas de escolha (categoria, filtros): nunca ocupam a tela toda, a página de trás continua à vista */
+@media (max-width: 639px) {
+  .modal-ov--sheet > .modal-lista { max-height: 78% !important; }
+}
 @keyframes sheet-up {
   from { transform: translateY(40px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }

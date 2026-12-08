@@ -267,7 +267,7 @@ export default function SelectDown({
               ref={dropdownRef}
               role="dialog"
               aria-label={titulo || placeholder}
-              className="relative"
+              className="relative modal-lista"
               style={{
                 background: '#1e293b', borderTop: '1px solid rgba(255,255,255,0.1)',
                 boxShadow: '0 -12px 40px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column',

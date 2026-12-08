@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
 import SelectDown from '../components/SelectDown';
+import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 
@@ -196,97 +197,6 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
 // só muda quando o usuário aperta "OK". Clicar fora ou reabrir sem confirmar
 // descarta o rascunho — evita que cada clique individual já feche/aplique o
 // dropdown, que é o que impedia escolher vários meses de uma vez.
-function DropdownSelect({ id, label, options, selected, onApply, openDropdown, setOpenDropdown, selectAllLabel }) {
-  const ref = useRef(null);
-  const isOpen = openDropdown === id;
-  const [draft, setDraft] = useState(selected);
-
-  // Ao abrir, começa do que já está aplicado (não do que sobrou de uma
-  // tentativa anterior cancelada).
-  useEffect(() => { if (isOpen) setDraft(selected); }, [isOpen]);
-
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpenDropdown(null); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [setOpenDropdown]);
-
-  const toggleDraft = (val) => setDraft(prev => prev.includes(val) ? prev.filter(x => x !== val) : [...prev, val]);
-  const confirmar = () => { onApply(draft); setOpenDropdown(null); };
-
-  const labelOf = (val) => options.find(o => o.val === val)?.label ?? val;
-  const displayLabel = selected.length === 0 ? label
-    : selected.length === 1 ? labelOf(selected[0])
-    : `${labelOf(selected[0])} +${selected.length - 1}`;
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpenDropdown(isOpen ? null : id)}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-        style={selected.length > 0
-          ? { background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }
-          : { background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.08)' }
-        }>
-        <span className="max-w-[120px] truncate">{displayLabel}</span>
-        <svg viewBox="0 0 20 20" fill="currentColor" className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}><path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
-      </button>
-      {isOpen && (
-        <div className="absolute top-full left-0 mt-1 z-50 rounded-xl py-1 min-w-[200px] flex flex-col"
-          style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 16px 40px rgba(0,0,0,0.6)', maxHeight: 300 }}>
-          <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1 flex-shrink-0">
-            <p className="text-[9px] uppercase tracking-widest font-bold text-white/40">{label}</p>
-            <button onClick={confirmar}
-              className="text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all flex-shrink-0"
-              style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e' }}>
-              OK
-            </button>
-          </div>
-          {draft.length > 0 && (
-            <button onClick={() => setDraft([])}
-              className="w-full text-left px-3 py-1.5 text-[11px] text-expense hover:bg-white/5 transition flex-shrink-0">
-              Limpar seleção
-            </button>
-          )}
-          <div className="overflow-y-auto">
-          {selectAllLabel && (
-            <label onMouseDown={e => { e.preventDefault(); setDraft([]); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={draft.length === 0
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {draft.length === 0 && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${draft.length === 0 ? 'text-white font-medium' : 'text-white/70'}`}>{selectAllLabel}</span>
-            </label>
-          )}
-          {options.map(opt => (
-            <label key={opt.val} onMouseDown={e => { e.preventDefault(); toggleDraft(opt.val); }}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-white/5 transition">
-              <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
-                style={draft.includes(opt.val)
-                  ? { background: '#22c55e', border: '1px solid #22c55e' }
-                  : { background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
-                {draft.includes(opt.val) && (
-                  <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                    <path d="M2 6l3 3 5-5" stroke="#0f172a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                )}
-              </div>
-              <span className={`text-[12px] ${draft.includes(opt.val) ? 'text-white font-medium' : 'text-white/70'}`}>{opt.label}</span>
-            </label>
-          ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function AcoesMenu({ onEdit, onPagamentoParcial, onDuplicar, onExcluir, vencimentoAtual, openUp }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('main'); // main | duplicar | data
@@ -733,7 +643,7 @@ export default function Receitas({ month, year }) {
 
       {/* Período — seleção múltipla; vazio = Todos */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <DropdownSelect
+        <FiltroMulti
           id="mes" label="Todos os meses"
           options={MONTHS_LABEL.map((l, i) => ({ val: String(i + 1), label: l }))}
           selected={selectedMonths}
@@ -741,7 +651,7 @@ export default function Receitas({ month, year }) {
           selectAllLabel="Todos"
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
-        <DropdownSelect
+        <FiltroMulti
           id="ano" label="Todos os anos"
           options={anosDisponiveis.map(yr => ({ val: String(yr), label: String(yr) }))}
           selected={selectedYears}
@@ -750,7 +660,7 @@ export default function Receitas({ month, year }) {
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
 
-        <DropdownSelect
+        <FiltroMulti
           id="cat" label="Categoria"
           options={[...new Set([...categorias, ...receitas.map(r => r.categoria).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => ({ val: c, label: c }))}
           selected={filterCategorias}
@@ -758,7 +668,7 @@ export default function Receitas({ month, year }) {
           openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         />
 
-        <DropdownSelect
+        <FiltroMulti
           id="dia" label="Dia"
           options={Array.from({ length: 31 }, (_, i) => { const n = String(i + 1); return { val: n, label: `Dia ${n}` }; })}
           selected={filterDias}
