@@ -220,7 +220,7 @@ function Orcamento({ month, year }) {
         <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden animate-scale-in"
-            style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)' }}
+            style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}
             onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
               <h3 className="text-white font-semibold">{editId ? 'Editar orçamento' : 'Novo orçamento'}</h3>
