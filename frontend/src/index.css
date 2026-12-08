@@ -348,3 +348,11 @@ html.tema-trans, html.tema-trans body, html.tema-trans * { transition: backgroun
 .ic-lanc-selo--ok { background: #22c55e; color: #052e16; }
 .ic-lanc-selo--atraso { background: #f59e0b; color: #422006; }
 .desfazer-msg { white-space: nowrap; }
+
+/* Lista de categorias (SelectDown): excluir categoria própria */
+.sd-remover { color: #94a3b8; transition: color .15s, background-color .15s; }
+.sd-remover:hover, .sd-remover:focus-visible { color: #fb7185; background-color: rgba(251,113,133,0.1) !important; outline: none; }
+.sd-confirma { color: #e2e8f0; }
+.sd-btn-excluir { background: #e11d48; color: #fff; }
+.sd-btn-cancelar { background: transparent; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.18); }
+.sd-busca:focus { border-color: rgba(34,197,94,0.55) !important; box-shadow: 0 0 0 3px rgba(34,197,94,0.15); }

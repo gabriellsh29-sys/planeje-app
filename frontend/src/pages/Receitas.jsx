@@ -545,6 +545,13 @@ export default function Receitas({ month, year }) {
     if (categorias.includes(n)) { upd({ categoria: n }); return; }
     const u = [...categorias, n]; setCategorias(u); saveCats(u); upd({ categoria: n });
   };
+  // Só tira da lista de opções: lançamentos que já usam o nome continuam como estão.
+  const removerCategoria = (cat) => {
+    if (CATEGORIAS_PADRAO.includes(cat)) return;
+    const u = categorias.filter(c => c !== cat);
+    setCategorias(u); saveCats(u);
+    if (form.categoria === cat) upd({ categoria: 'Outros' });
+  };
   const addCateg = () => {
     criarCategoria(novaCateg);
     setNovaCateg(''); setShowCateg(false);
@@ -883,6 +890,8 @@ export default function Receitas({ month, year }) {
                   onChange={v => upd({ categoria: v })}
                   options={categorias}
                   onCreate={criarCategoria}
+                  onRemove={removerCategoria}
+                  podeRemover={c => !CATEGORIAS_PADRAO.includes(c)}
                   className="input-premium w-full"
                 />
               </div>
