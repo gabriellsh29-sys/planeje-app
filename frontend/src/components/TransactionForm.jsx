@@ -70,6 +70,19 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
     setCategory(n);
   };
 
+  // Só tira da lista de opções: lançamentos que já usam o nome continuam como estão.
+  const removerCategoria = (cat) => {
+    const defaults = type === 'expense' ? CATEGORIES_EXPENSE : CATEGORIES_INCOME;
+    if (defaults.includes(cat)) return;
+    const key = type === 'expense' ? CAT_KEY_EXPENSE : CAT_KEY_INCOME;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || 'null') || [];
+      localStorage.setItem(key, JSON.stringify(saved.filter(c => c !== cat)));
+    } catch { /* lista local ilegível: nada a remover */ }
+    setCategories(categories.filter(c => c !== cat));
+    if (category === cat) setCategory('Outros');
+  };
+
   const addCateg = () => {
     criarCategoria(novaCateg);
     setShowCateg(false); setNovaCateg('');
@@ -211,6 +224,8 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
                 onChange={setCategory}
                 options={categories}
                 onCreate={criarCategoria}
+                onRemove={removerCategoria}
+                podeRemover={c => !(type === 'expense' ? CATEGORIES_EXPENSE : CATEGORIES_INCOME).includes(c)}
                 className="input-premium w-full"
               />
             </div>

@@ -236,6 +236,12 @@ function Orcamento({ month, year }) {
                   onChange={setFormCateg}
                   options={[...new Set([...categoriasDividas, ...categoriasExtra, 'Cartão de Crédito','Empréstimo','Financiamento','Alimentação','Transporte','Saúde','Lazer','Outros'])]}
                   onCreate={(n) => { setNovaCategoria(n); setFormCateg('__nova__'); }}
+                  onRemove={(c) => {
+                    const u = categoriasExtra.filter(x => x !== c);
+                    setCategoriasExtra(u); save(CATEGORIAS_KEY, u);
+                    if (formCateg === c) setFormCateg('');
+                  }}
+                  podeRemover={c => categoriasExtra.includes(c) && !categoriasDividas.includes(c)}
                   className="input-premium w-full"
                 />
               </div>

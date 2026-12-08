@@ -1288,6 +1288,8 @@ export default function Dividas({ month, year }) {
                   onChange={v => updateForm({ categoria: v })}
                   options={categorias}
                   onCreate={criarCategoria}
+                  onRemove={removerCategoria}
+                  podeRemover={c => !CATEGORIAS_PADRAO.includes(c)}
                   className="input-premium w-full"
                 />
                 {categorias.filter(c => !CATEGORIAS_PADRAO.includes(c)).length > 0 && (
