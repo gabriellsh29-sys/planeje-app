@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
+import TemaToggle from './TemaToggle';
 
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -102,6 +103,10 @@ export default function Sidebar({ page, setPage, month, year, onPrev, onNext, on
 
         {/* Logout */}
         <div className="px-3 pb-5 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+          <div className="flex items-center justify-between px-3 pb-2">
+            <span className="text-text-3 text-[10px] uppercase tracking-widest font-semibold">Aparência</span>
+            <TemaToggle />
+          </div>
           <button onClick={logout}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-text-3 hover:text-expense hover:bg-expense/5 transition-all text-sm font-medium"
             style={{ border: '1px solid transparent' }}>

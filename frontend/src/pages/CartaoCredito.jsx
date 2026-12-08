@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
 import { newId } from '../lib/ids';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
@@ -187,7 +188,7 @@ export default function CartaoCredito({ month, year }) {
         <div className="flex gap-3 min-w-max">
           {cartoes.map(c => (
             <button key={c.id} onClick={() => setCartaoAtivo(c.id)}
-              className="flex-shrink-0 flex flex-col w-36 p-3 rounded-2xl transition-all text-left"
+              className={`flex-shrink-0 flex flex-col w-36 p-3 rounded-2xl transition-all text-left ${cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? 'cartao-cor' : ''}`}
               style={{
                 background: cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? c.cor : 'rgba(255,255,255,0.04)',
                 border: `1px solid ${cartaoAtivo === c.id || (!cartaoAtivo && cartaoSelecionado?.id === c.id) ? c.cor : 'rgba(255,255,255,0.08)'}`,
@@ -218,7 +219,7 @@ export default function CartaoCredito({ month, year }) {
         ) : (
           <>
             {/* Painel do cartão */}
-            <div className="rounded-2xl p-5 relative overflow-hidden"
+            <div className="rounded-2xl p-5 relative overflow-hidden cartao-cor"
               style={{ background: `linear-gradient(135deg, ${cartaoSelecionado.cor} 0%, ${cartaoSelecionado.cor}cc 100%)`, minHeight: 160 }}>
               <div className="absolute top-0 right-0 w-48 h-32 pointer-events-none opacity-10"
                 style={{ background: 'radial-gradient(ellipse, white 0%, transparent 70%)' }} />
@@ -314,12 +315,7 @@ export default function CartaoCredito({ month, year }) {
                 <div className="space-y-2">
                   {lancamentosFiltrados.map(l => (
                     <div key={l.id} className="card-premium px-4 py-3 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'rgba(244,63,94,0.12)' }}>
-                        <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" style={{ color: '#f43f5e', transform: 'rotate(45deg)' }}>
-                          <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                        </svg>
-                      </div>
+                      <IconeLancamento categoria={l.categoria} nome={l.descricao} tamanho={36} />
                       <div className="flex-1 min-w-0">
                         <p className="text-white text-sm font-semibold truncate">{l.descricao}</p>
                         <p className="text-white/50 text-[10px]">{l.categoria} · {fmtDate(l.data)}</p>
@@ -355,7 +351,7 @@ export default function CartaoCredito({ month, year }) {
             </div>
             <div className="px-5 py-4 space-y-4">
               {/* Preview do cartão */}
-              <div className="rounded-2xl p-4 h-24 flex flex-col justify-between transition-all"
+              <div className="rounded-2xl p-4 h-24 flex flex-col justify-between transition-all cartao-cor"
                 style={{ background: `linear-gradient(135deg, ${formC.cor}, ${formC.cor}cc)` }}>
                 <p className="text-white font-bold">{formC.nome || 'Nome do cartão'}</p>
                 <p className="text-white/60 text-xs">{formC.bandeira} · Limite {fmt(parseFloat(formC.limite.replace(',','.')) || 0)}</p>

@@ -9,6 +9,7 @@ import Sidebar from './components/Sidebar';
 import TransactionForm from './components/TransactionForm';
 import TrialBanner from './components/TrialBanner';
 import { useTransactions } from './hooks/useTransactions';
+import TemaToggle from './components/TemaToggle';
 import DesfazerToast from './components/DesfazerToast';
 import { registrarDesfazer } from './lib/desfazer';
 
@@ -185,6 +186,7 @@ function Dashboard() {
             <span className="text-text-1 font-bold text-base">{PAGE_TITLES[page]}</span>
             <div className="flex items-center gap-1.5">
               <EyeToggle />
+              <TemaToggle />
               <button onClick={goToToday}
                 className="text-[9px] font-semibold px-2 py-0.5 rounded-full transition-all"
                 style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}>

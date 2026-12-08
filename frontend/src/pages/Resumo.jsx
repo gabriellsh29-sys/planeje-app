@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell } from 'recharts';
 import { exportCSV, exportPDF } from '../hooks/useExport';
+import IconeLancamento from '../components/IconeLancamento';
 import { toggleHide, useHideVals } from '../lib/hideVals';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 
@@ -490,14 +491,7 @@ export default function Resumo({ loading, month, year }) {
             <div className="space-y-1">
               {recent.map(tx => (
                 <div key={tx.id} className="flex items-center gap-3 py-2 rounded-xl px-2 transition hover:bg-white/3">
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ background: tx.type === 'income' ? 'rgba(34,197,94,0.12)' : 'rgba(244,63,94,0.12)' }}>
-                    <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"
-                      style={{ color: tx.type === 'income' ? '#22c55e' : '#f43f5e',
-                               transform: tx.type === 'income' ? 'rotate(-45deg)' : 'rotate(45deg)' }}>
-                      <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                    </svg>
-                  </div>
+                  <IconeLancamento categoria={tx.category} nome={tx.description} tamanho={36} />
                   <div className="flex-1 min-w-0">
                     <p className="text-white text-xs font-semibold truncate">{tx.description}</p>
                     <p className="text-[10px] mt-0.5 text-white">{fmtDate(tx.pagamentoData || tx.date)}</p>

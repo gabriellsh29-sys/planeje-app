@@ -338,3 +338,13 @@ html.kb-open .modal-ov--sheet .sd-titulo { display: none; }
 @keyframes toast-barra { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 html.kb-open .desfazer-toast { display: none; }
 @media (prefers-reduced-motion: reduce) { .desfazer-toast, .desfazer-barra { animation: none; } }
+
+/* troca suave entre os temas (só enquanto a classe existe, para não pesar no uso normal) */
+html.tema-trans, html.tema-trans body, html.tema-trans * { transition: background-color .25s ease, color .25s ease, border-color .25s ease !important; }
+
+/* Ícone de lançamento: círculo neutro + selo de estado (substitui as setas coloridas) */
+.ic-lanc { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.16); }
+.ic-lanc-selo { border: 2px solid #131c2e; }
+.ic-lanc-selo--ok { background: #22c55e; color: #052e16; }
+.ic-lanc-selo--atraso { background: #f59e0b; color: #422006; }
+.desfazer-msg { white-space: nowrap; }

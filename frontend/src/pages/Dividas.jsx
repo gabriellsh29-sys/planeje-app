@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
 import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
@@ -925,27 +926,9 @@ export default function Dividas({ month, year }) {
 
                   {/* ── Linha 1: ícone + nome + valor ── */}
                   <div className="flex items-start gap-3">
-                    {/* Ícone seta */}
+                    {/* Ícone da categoria + selo de estado */}
                     <div className="flex-shrink-0 mt-0.5">
-                      {st.pago ? (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(34,197,94,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#22c55e', transform: 'rotate(-45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      ) : vencida ? (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(245,158,11,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#f59e0b', transform: 'rotate(45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(244,63,94,0.1)' }}>
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" style={{ color: '#f43f5e', transform: 'rotate(45deg)' }}>
-                            <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                          </svg>
-                        </div>
-                      )}
+                      <IconeLancamento categoria={campos.categoria} nome={campos.nome} estado={st.pago ? 'pago' : vencida ? 'vencida' : undefined} />
                     </div>
 
                     {/* Nome + meta */}

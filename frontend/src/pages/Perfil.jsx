@@ -197,7 +197,8 @@ function DadosTab() {
           style={{ background: 'rgba(34,197,94,0.12)', border: '2px solid rgba(34,197,94,0.3)' }}>
           <span className="text-accent text-3xl font-bold">{(nome || user?.email || '?').charAt(0).toUpperCase()}</span>
           {avatarUrl && (
-            <img src={avatarUrl} alt="Foto de perfil" loading="eager" decoding="async"
+            <img src={avatarUrl} alt="Foto de perfil" loading="eager" decoding="async" fetchpriority="high"
+              ref={el => { if (el && el.complete && el.naturalWidth > 0) setAvatarLoaded(true); }}
               onLoad={() => setAvatarLoaded(true)}
               className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
               style={{ opacity: avatarLoaded ? 1 : 0 }} />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
+import IconeLancamento from '../components/IconeLancamento';
 import SelectDown from '../components/SelectDown';
 import FiltroMulti from '../components/FiltroMulti';
 import { newId } from '../lib/ids';
@@ -730,13 +731,7 @@ export default function Receitas({ month, year }) {
                 <div className="px-4 pt-3.5 pb-3">
                   {/* Linha 1: ícone + nome + valor */}
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: st.recebida ? 'rgba(34,197,94,0.15)' : 'rgba(34,197,94,0.08)' }}>
-                      <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"
-                        style={{ color: '#22c55e', transform: 'rotate(-45deg)' }}>
-                        <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                      </svg>
-                    </div>
+                    <IconeLancamento categoria={campos.categoria} nome={campos.nome} estado={st.recebida ? 'pago' : undefined} />
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm font-semibold truncate ${st.recebida ? 'text-white/60 line-through' : 'text-white'}`}>
                         {campos.nome}
