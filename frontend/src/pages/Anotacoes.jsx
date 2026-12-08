@@ -633,7 +633,7 @@ export default function Anotacoes() {
 
       {/* ── Modal Gerenciar Etiquetas ────────────────────────────── */}
       {showEtiqMgr && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center"
+        <div className="modal-ov z-50"
           style={{ background: 'rgba(0,0,0,0.7)' }}
           onClick={() => setShowEtiqMgr(false)}>
           <div className="rounded-2xl p-6 w-80 max-h-[80vh] flex flex-col"
@@ -1113,7 +1113,7 @@ function ListModal({ modo, grupoInicial, onSave, onClose }) {
   const submit = () => { if (!nome.trim()) return; onSave({ nome: nome.trim(), emoji, cor }, modo === 'edit' ? grupoInicial.id : null); };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.75)' }} onClick={onClose}>
+    <div className="modal-ov z-50" style={{ background: 'rgba(0,0,0,0.75)' }} onClick={onClose}>
       <div className="rounded-2xl w-[360px] flex flex-col overflow-hidden"
         style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', boxShadow: '0 32px 80px rgba(0,0,0,0.7)' }}
         onClick={e => e.stopPropagation()}>

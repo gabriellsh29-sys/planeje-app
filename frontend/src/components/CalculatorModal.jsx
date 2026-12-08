@@ -104,7 +104,7 @@ export default function CalculatorModal({ initialValue, onClose, onConfirm }) {
   const exprFontSize = expr.length > 18 ? 16 : expr.length > 12 ? 22 : 28;
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="modal-ov" style={{ zIndex: 9999 }}>
       <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} onClick={onClose} />
       <div
         className="relative w-full max-w-xs rounded-[1.5rem] shadow-2xl animate-scale-in overflow-hidden p-4"

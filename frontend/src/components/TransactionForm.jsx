@@ -104,7 +104,7 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
   const isExpense = type === 'expense';
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
       <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
       <div
         className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl animate-scale-in overflow-hidden"

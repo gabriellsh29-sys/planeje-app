@@ -166,7 +166,7 @@ function ConfigurarParcelas({ parcelaInicial, totalParcelas, periodicidade, onCh
   const [per, setPer] = useState(periodicidade);
   const concluir = () => { onChange({ parcelaInicial: pi, totalParcelas: tp, periodicidade: per }); onClose(); };
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div className="modal-ov modal-ov--sheet z-[60]">
       <div className="absolute inset-0 bg-black/60" style={{ backdropFilter: 'blur(8px)' }} />
       <div className="relative w-full max-w-sm card-premium overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -889,7 +889,7 @@ export default function Receitas({ month, year }) {
 
       {/* Modal formulário */}
       {showForm && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-md rounded-[1.5rem] shadow-2xl overflow-x-hidden overflow-y-auto"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '92vh' }}
@@ -1041,7 +1041,7 @@ export default function Receitas({ month, year }) {
         const original = receitas.find(x => x.id === editId);
         const tipo = original?.recorrencia === 'fixa' ? 'fixa' : 'parcelada';
         return createPortal(
-          <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
+          <div className="modal-ov z-[80]">
             <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
             <div className="relative card-premium p-6 w-full max-w-sm animate-scale-in" onClick={e => e.stopPropagation()}>
               <h3 className="text-white font-bold text-base mb-2">Como deseja aplicar essas alterações?</h3>
@@ -1064,7 +1064,7 @@ export default function Receitas({ month, year }) {
 
       {/* Modal confirmar recebimento */}
       {efetivId && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+        <div className="modal-ov z-[70]">
           <div className="absolute inset-0 bg-black/70" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
             <h3 className="text-white font-semibold mb-1">Confirmar recebimento</h3>

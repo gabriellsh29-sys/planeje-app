@@ -217,7 +217,7 @@ function Orcamento({ month, year }) {
 
       {/* Modal novo orçamento */}
       {showForm && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden animate-scale-in"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)' }}
@@ -416,7 +416,7 @@ function Metas() {
 
       {/* Modal nova meta */}
       {showForm && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-md rounded-[1.5rem] overflow-hidden"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}

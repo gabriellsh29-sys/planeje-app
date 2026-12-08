@@ -328,7 +328,7 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Novo/Editar Cartão ── */}
       {showFormCartao && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '90vh', overflowY: 'auto' }}
@@ -392,7 +392,7 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Novo Lançamento ── */}
       {showFormLanc && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-ov modal-ov--sheet" style={{ zIndex: 50 }}>
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(8px)' }} />
           <div className="relative w-full max-w-sm rounded-[1.5rem] overflow-hidden"
             style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.08)' }}
@@ -447,7 +447,7 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Confirmar pagamento fatura ── */}
       {showPagar && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="modal-ov z-50">
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(10px)' }} />
           <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
             <p className="text-white font-semibold text-center mb-1">
@@ -470,7 +470,7 @@ export default function CartaoCredito({ month, year }) {
 
       {/* ── Modal: Confirmar remoção do cartão ── */}
       {confirmRemoverCartao && cartaoSelecionado && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="modal-ov z-50">
           <div className="absolute inset-0 bg-black/75" style={{ backdropFilter: 'blur(10px)' }} />
           <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" onClick={e => e.stopPropagation()}>
             <p className="text-white font-semibold text-center mb-1">Remover cartão?</p>
