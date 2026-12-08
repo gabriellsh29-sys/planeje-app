@@ -200,3 +200,6 @@ html[data-tema="claro"] .ic-lanc-selo--atraso { background: #d97706; color: #fff
 html[data-tema="claro"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[style*="rgba(255, 255, 255, 0.05)"], html[data-tema="claro"] textarea[style*="rgba(255, 255, 255, 0.05)"] { background-color: #ffffff !important; border-color: rgba(15,23,42,.14) !important; }
 html[data-tema="claro"] .barra-trilho { background: rgba(15,23,42,.09); }
 html[data-tema="claro"] .barra-preench { box-shadow: none; }
+
+/* barra do topo (mobile): fundo opaco no clean, o conteudo que rola por baixo nao deixa o titulo embacado */
+html[data-tema="claro"] .barra-topo { background-color: #ffffff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 1px 0 rgba(15,23,42,.06), 0 6px 16px -10px rgba(15,23,42,.18); }
