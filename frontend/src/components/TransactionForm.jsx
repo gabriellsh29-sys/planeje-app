@@ -129,7 +129,7 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
               onClick={() => setType('expense')}
               className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all"
               style={isExpense ? {
-                background: 'rgba(244,63,94,0.15)', color: '#f43f5e',
+                background: 'rgba(244,63,94,0.15)', color: '#fb7185',
                 border: '1px solid rgba(244,63,94,0.25)',
               } : { color: 'rgba(255,255,255,0.45)', border: '1px solid transparent' }}
             >
@@ -227,7 +227,7 @@ export default function TransactionForm({ onSave, onClose, defaultType }) {
               disabled={saving}
               className="w-full py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 mt-1"
               style={isExpense ? {
-                background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)',
+                background: 'linear-gradient(135deg, #fb7185 0%, #e11d48 100%)',
                 color: '#fff', boxShadow: '0 4px 16px rgba(244,63,94,0.25)',
               } : {
                 background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { PALETA_VERDE } from '../lib/paleta';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { exportGraficosPDF } from '../hooks/useExport';
 
@@ -7,7 +8,7 @@ const fmt = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currenc
 // Paleta categórica validada (contraste + separação para daltonismo) contra o
 // fundo real dos cards do app (#1e293b) — mesma ordem fixa nos dois rankings
 // para manter a identidade visual consistente entre Despesas e Receitas.
-const CATEGORICAL_COLORS = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#008300','#9085e9','#e66767'];
+const CATEGORICAL_COLORS = PALETA_VERDE;
 const BAR_COLORS = CATEGORICAL_COLORS;
 const INCOME_COLORS = CATEGORICAL_COLORS;
 
@@ -293,7 +294,7 @@ export default function Graficos({ month, year }) {
       <button
         onClick={() => exportGraficosPDF(month, year, viewMode)}
         className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-xl transition-all flex-shrink-0"
-        style={{ background: 'rgba(201,168,76,0.1)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}
+        style={{ background: 'rgba(148,163,184,0.12)', color: '#e2e8f0', border: '1px solid rgba(148,163,184,0.26)' }}
       >
         <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
           <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd"/>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { PALETA_VERDE } from '../lib/paleta';
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell } from 'recharts';
 import { exportCSV, exportPDF } from '../hooks/useExport';
@@ -15,7 +16,7 @@ const DIVIDA_KEY  = 'financeiro_dividas';
 const RECEITA_KEY = 'financeiro_receitas';
 const CARTAO_KEY  = 'planeje_cartoes';
 const FATURA_KEY  = 'planeje_faturas';
-const COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ef4444', '#c9a84c'];
+const COLORS = PALETA_VERDE;
 
 function getSaldoInicial() { try { return parseFloat(localStorage.getItem(SALDO_KEY) || '0') || 0; } catch { return 0; } }
 function setSaldoInicial(v) { localStorage.setItem(SALDO_KEY, v.toString()); }
@@ -347,7 +348,7 @@ export default function Resumo({ loading, month, year }) {
         <div className="relative">
           <button onClick={() => setShowExport(s => !s)}
             className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl transition-all"
-            style={{ background: 'rgba(201,168,76,0.1)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+            style={{ background: 'rgba(148,163,184,0.12)', color: '#e2e8f0', border: '1px solid rgba(148,163,184,0.26)' }}>
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
               <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd"/>
             </svg>
@@ -396,7 +397,7 @@ export default function Resumo({ loading, month, year }) {
               </button>
             </div>
             <p className="hv font-bold leading-none tracking-tight"
-              style={{ fontSize: 34, color: saldoConta >= 0 ? '#22c55e' : '#f43f5e' }}>
+              style={{ fontSize: 34, color: saldoConta >= 0 ? '#22c55e' : '#fb7185' }}>
               {fmt(saldoConta)}
             </p>
             <p className="hv mt-2 text-xs text-white">
@@ -415,8 +416,8 @@ export default function Resumo({ loading, month, year }) {
       {/* ── 3 CARDS ── */}
       <div className="grid grid-cols-3 gap-2 md:gap-3">
         <SummaryCard label="RECEITAS" value={pagoIncome} color="#22c55e" sub="Este mês" />
-        <SummaryCard label="DESPESAS" value={pagoExpense} color="#f43f5e" sub="Este mês" />
-        <SummaryCard label="A PAGAR" value={pendingExpense} color="#f59e0b"
+        <SummaryCard label="DESPESAS" value={pagoExpense} color="#fb7185" sub="Este mês" />
+        <SummaryCard label="A PAGAR" value={pendingExpense} color="#fbbf24"
           sub={`${pendingCount} pendente${pendingCount !== 1 ? 's' : ''}`} />
       </div>
 
@@ -497,7 +498,7 @@ export default function Resumo({ loading, month, year }) {
                     <p className="text-[10px] mt-0.5 text-white">{fmtDate(tx.pagamentoData || tx.date)}</p>
                   </div>
                   <span className="hv text-xs font-bold flex-shrink-0"
-                    style={{ color: tx.type === 'income' ? '#22c55e' : '#f43f5e' }}>
+                    style={{ color: tx.type === 'income' ? '#22c55e' : '#fb7185' }}>
                     {tx.type === 'income' ? '+' : '-'}{fmt(tx.amount)}
                   </span>
                 </div>

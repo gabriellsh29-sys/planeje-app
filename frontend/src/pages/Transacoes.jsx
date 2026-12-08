@@ -174,9 +174,9 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
           <button key={id} onClick={() => setTab(id)}
             className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
             style={tab === id ? {
-              background: id === 'despesas' ? 'rgba(244,63,94,0.15)' : id === 'receitas' ? 'rgba(34,197,94,0.12)' : 'rgba(201,168,76,0.12)',
-              color: id === 'despesas' ? '#f43f5e' : id === 'receitas' ? '#22c55e' : '#c9a84c',
-              border: `1px solid ${id === 'despesas' ? 'rgba(244,63,94,0.25)' : id === 'receitas' ? 'rgba(34,197,94,0.2)' : 'rgba(201,168,76,0.2)'}`,
+              background: id === 'despesas' ? 'rgba(244,63,94,0.15)' : id === 'receitas' ? 'rgba(34,197,94,0.12)' : 'rgba(148,163,184,0.12)',
+              color: id === 'despesas' ? '#fb7185' : id === 'receitas' ? '#22c55e' : '#cbd5e1',
+              border: `1px solid ${id === 'despesas' ? 'rgba(244,63,94,0.25)' : id === 'receitas' ? 'rgba(34,197,94,0.2)' : 'rgba(148,163,184,0.2)'}`,
             } : { color: 'rgba(255,255,255,0.45)', border: '1px solid transparent' }}
           >{label}</button>
         ))}
@@ -273,12 +273,12 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
                         <div className="flex items-center gap-2">
                           {tx.isDivida && (
                             <span className="badge text-[10px] text-gold flex-shrink-0"
-                              style={{ background: 'rgba(201,168,76,0.08)', border: '1px solid rgba(201,168,76,0.18)' }}>
+                              style={{ background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.18)' }}>
                               Dívida
                             </span>
                           )}
                           <p className="text-text-1 text-sm font-medium">{tx.description}</p>
-                          {rec && <span className="badge text-[10px] text-gold" style={{ background: 'rgba(201,168,76,0.08)' }}>{rec}</span>}
+                          {rec && <span className="badge text-[10px] text-gold" style={{ background: 'rgba(148,163,184,0.08)' }}>{rec}</span>}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -297,7 +297,7 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
                         ) : (
                           <button onClick={() => openEfetivar(tx)}
                             className="text-xs font-semibold px-2.5 py-1 rounded-lg text-gold hover:opacity-80"
-                            style={{ background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.2)' }}>
+                            style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.2)' }}>
                             Efetivar
                           </button>
                         )}
@@ -334,14 +334,14 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
                 <div key={tx.id} className="card-premium px-4 py-3">
                   <div className="flex items-center gap-3">
                     <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}
-                      style={{ background: tx.isDivida ? 'rgba(201,168,76,0.08)' : tx.type === 'income' ? 'rgba(34,197,94,0.1)' : 'rgba(244,63,94,0.1)' }}>
+                      style={{ background: tx.isDivida ? 'rgba(148,163,184,0.08)' : tx.type === 'income' ? 'rgba(34,197,94,0.1)' : 'rgba(244,63,94,0.1)' }}>
                       {tx.isDivida ? '₢' : tx.type === 'income' ? '↑' : '↓'}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-text-1 text-sm font-medium truncate">{tx.description}</p>
-                        {tx.isDivida && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(201,168,76,0.08)' }}>Dívida</span>}
-                        {rec && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(201,168,76,0.08)' }}>{rec}</span>}
+                        {tx.isDivida && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(148,163,184,0.08)' }}>Dívida</span>}
+                        {rec && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(148,163,184,0.08)' }}>{rec}</span>}
                       </div>
                       <p className="text-text-3 text-xs">{tx.category || 'Outros'} · {fmtShort(tx.date)}</p>
                     </div>
@@ -372,7 +372,7 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
                     ) : (
                       <button onClick={() => openEfetivar(tx)}
                         className="text-xs font-semibold px-2.5 py-1 rounded-lg text-gold"
-                        style={{ background: 'rgba(201,168,76,0.08)', border: '1px solid rgba(201,168,76,0.18)' }}>
+                        style={{ background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.18)' }}>
                         Efetivar pagamento
                       </button>
                     )}
@@ -391,7 +391,7 @@ export default function Transacoes({ transactions, onDelete, loading, onAdd }) {
           <div className="relative card-premium p-6 w-full max-w-xs animate-scale-in" style={{ maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: efetivIsDivida ? 'rgba(34,197,94,0.1)' : 'rgba(201,168,76,0.1)' }}>
+                style={{ background: efetivIsDivida ? 'rgba(34,197,94,0.1)' : 'rgba(148,163,184,0.1)' }}>
                 <svg viewBox="0 0 20 20" fill="currentColor" className={`w-5 h-5 ${efetivIsDivida ? 'text-income' : 'text-gold'}`}>
                   <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd"/>
                 </svg>
@@ -423,14 +423,14 @@ function RecordRow({ record: tx, last, isEfetivado, efetivadoDate, recLabel, onE
     <div className="px-4 py-3" style={{ borderBottom: last ? 'none' : '1px solid rgba(255,255,255,0.04)' }}>
       <div className="flex items-center gap-3">
         <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}
-          style={{ background: tx.isDivida ? 'rgba(201,168,76,0.08)' : tx.type === 'income' ? 'rgba(34,197,94,0.1)' : 'rgba(244,63,94,0.1)' }}>
+          style={{ background: tx.isDivida ? 'rgba(148,163,184,0.08)' : tx.type === 'income' ? 'rgba(34,197,94,0.1)' : 'rgba(244,63,94,0.1)' }}>
           {tx.isDivida ? '₢' : tx.type === 'income' ? '↑' : '↓'}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <p className="text-text-1 text-sm font-medium truncate">{tx.description}</p>
-            {tx.isDivida && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(201,168,76,0.08)' }}>Dívida</span>}
-            {recLabel && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(201,168,76,0.08)' }}>{recLabel}</span>}
+            {tx.isDivida && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(148,163,184,0.08)' }}>Dívida</span>}
+            {recLabel && <span className="badge text-[9px] text-gold" style={{ background: 'rgba(148,163,184,0.08)' }}>{recLabel}</span>}
           </div>
           <div className="flex items-center gap-2 mt-0.5">
             <span className="text-text-3 text-[10px]">{tx.category || 'Outros'}</span>

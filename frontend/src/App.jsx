@@ -1,4 +1,5 @@
 import React, { useState, useCallback, lazy, Suspense, Component, useEffect } from 'react';
+import { Receipt, HandCoins, CreditCard } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { toggleHide, useHideVals } from './lib/hideVals';
 import { useLockBodyScroll } from './lib/useLockBodyScroll';
@@ -87,20 +88,20 @@ function getInitialPage() {
 function TransacoesWrapper({ month, year }) {
   const [tab, setTab] = useState('despesas');
   const TABS = [
-    { val: 'despesas', lbl: '💸 Despesas', cor: '#f43f5e' },
-    { val: 'receitas', lbl: '💰 Receitas', cor: '#22c55e' },
-    { val: 'cartao',   lbl: '💳 Cartão',   cor: '#c9a84c' },
+    { val: 'despesas', lbl: 'Despesas', Icone: Receipt,    cor: '#fb7185' },
+    { val: 'receitas', lbl: 'Receitas', Icone: HandCoins,  cor: '#22c55e' },
+    { val: 'cartao',   lbl: 'Cartão',   Icone: CreditCard, cor: '#2dd4bf' },
   ];
   return (
     <div className="flex flex-col h-full">
       <div className="flex gap-0 px-4 pt-4 pb-0 flex-shrink-0 overflow-x-auto">
-        {TABS.map(({ val, lbl, cor }) => (
+        {TABS.map(({ val, lbl, Icone, cor }) => (
           <button key={val} onClick={() => setTab(val)}
-            className="flex-1 min-w-[6rem] py-2.5 text-sm font-semibold transition-all rounded-t-xl whitespace-nowrap"
+            className="flex-1 min-w-[6rem] py-2.5 text-sm font-semibold transition-all rounded-t-xl whitespace-nowrap inline-flex items-center justify-center gap-1.5"
             style={tab === val
               ? { background: 'rgba(255,255,255,0.06)', color: '#ffffff', borderBottom: `2px solid ${cor}` }
               : { color: 'rgba(255,255,255,0.4)', borderBottom: '2px solid transparent' }}>
-            {lbl}
+            <Icone size={16} strokeWidth={2} aria-hidden="true" />{lbl}
           </button>
         ))}
       </div>

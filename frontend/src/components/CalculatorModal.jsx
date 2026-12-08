@@ -143,7 +143,7 @@ export default function CalculatorModal({ initialValue, onClose, onConfirm }) {
                     : isOp
                     ? { background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }
                     : isClear
-                    ? { background: 'rgba(244,63,94,0.08)', color: '#f43f5e' }
+                    ? { background: 'rgba(244,63,94,0.08)', color: '#fb7185' }
                     : { background: 'rgba(255,255,255,0.04)', color: '#fff', border: '1px solid rgba(255,255,255,0.06)' }
                 }
               >

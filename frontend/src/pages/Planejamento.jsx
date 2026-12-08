@@ -1,4 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import BarraProgresso, { estadoOrcamento } from '../components/BarraProgresso';
+import { CORES_META } from '../lib/paleta';
+import { ChartColumn, Target } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import SelectDown from '../components/SelectDown';
 import { AppIcon, GOAL_ICONS } from '../lib/icons';
@@ -12,7 +15,7 @@ const CATEGORIAS_KEY = 'planeje_categorias_orcamento';
 const fmt = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0);
 const fmtDate = (d) => { try { return new Date(d + 'T00:00:00').toLocaleDateString('pt-BR'); } catch { return d; } };
 
-const CORES = ['#22c55e','#3b82f6','#f59e0b','#a855f7','#06b6d4','#f43f5e','#c9a84c','#34d399'];
+const CORES = CORES_META;
 
 function load(key, fb) { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fb; } catch { return fb; } }
 function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
@@ -145,14 +148,10 @@ function Orcamento({ month, year }) {
             </div>
             <div className="text-right">
               <p className="text-white/70 text-xs">Orçamento total</p>
-              <p className="font-bold text-lg" style={{ color: totalGasto > totalLimite ? '#f43f5e' : '#22c55e' }}>{fmt(totalLimite)}</p>
+              <p className="font-bold text-lg" style={{ color: totalGasto > totalLimite ? '#fb7185' : '#4ade80' }}>{fmt(totalLimite)}</p>
             </div>
           </div>
-          <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-            <div className="h-full rounded-full transition-all"
-              style={{ width: `${Math.min(100, totalLimite > 0 ? (totalGasto / totalLimite * 100) : 0)}%`,
-                background: totalGasto > totalLimite ? '#f43f5e' : totalGasto > totalLimite * 0.8 ? '#f59e0b' : '#22c55e' }} />
-          </div>
+          <BarraProgresso pct={totalLimite > 0 ? (totalGasto / totalLimite * 100) : 0} estado={totalGasto > totalLimite ? 'perigo' : totalGasto > totalLimite * 0.8 ? 'atencao' : 'ok'} />
           <p className="text-white/50 text-[10px] mt-1.5">
             {totalLimite > 0 ? `${Math.round(totalGasto / totalLimite * 100)}% do orçamento utilizado` : 'Nenhum orçamento definido'}
           </p>
@@ -162,7 +161,7 @@ function Orcamento({ month, year }) {
       {/* Botão novo */}
       <button onClick={() => { setShowForm(true); setEditId(null); setFormCateg(''); setFormLimite(''); setNovaCategoria(''); }}
         className="w-full py-3 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 transition-all"
-        style={{ background: 'rgba(201,168,76,0.1)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+        style={{ background: 'rgba(34,197,94,0.1)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.28)' }}>
         <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/></svg>
         Definir limite por categoria
       </button>
@@ -170,7 +169,7 @@ function Orcamento({ month, year }) {
       {/* Lista orçamentos */}
       {orcamentos.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-white/40">
-          <span className="text-4xl mb-3 opacity-40">📊</span>
+          <ChartColumn size={40} strokeWidth={1.5} className="mb-3 opacity-50" aria-hidden="true" />
           <p className="text-sm text-white/60 font-medium">Nenhum orçamento definido</p>
           <p className="text-xs mt-1">Defina limites por categoria para controlar gastos</p>
         </div>
@@ -179,7 +178,7 @@ function Orcamento({ month, year }) {
           {orcamentos.map((o, i) => {
             const gasto = getGastoCategoria(o.categoria, month, year);
             const pct   = o.limite > 0 ? Math.min(100, gasto / o.limite * 100) : 0;
-            const cor   = pct >= 100 ? '#f43f5e' : pct >= 80 ? '#f59e0b' : '#22c55e';
+            const cor   = pct >= 100 ? '#fb7185' : pct >= 80 ? '#fbbf24' : '#22c55e';
             const sobra = o.limite - gasto;
             return (
               <div key={o.id} className="card-premium p-4">
@@ -203,10 +202,8 @@ function Orcamento({ month, year }) {
                     </button>
                   </div>
                 </div>
-                <div className="h-2 rounded-full overflow-hidden mb-1" style={{ background: 'rgba(255,255,255,0.07)' }}>
-                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: cor }} />
-                </div>
-                <p className="text-[10px]" style={{ color: sobra >= 0 ? 'rgba(255,255,255,0.5)' : '#f43f5e' }}>
+                <BarraProgresso pct={pct} estado={estadoOrcamento(pct)} className="mb-1.5" />
+                <p className="text-[10px]" style={{ color: sobra >= 0 ? 'rgba(255,255,255,0.65)' : '#fb7185' }}>
                   {sobra >= 0 ? `Disponível: ${fmt(sobra)}` : `Excedido em ${fmt(Math.abs(sobra))}`}
                 </p>
               </div>
@@ -331,7 +328,7 @@ function Metas() {
 
       {metas.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-white/40">
-          <span className="text-4xl mb-3 opacity-40">🎯</span>
+          <Target size={40} strokeWidth={1.5} className="mb-3 opacity-50" aria-hidden="true" />
           <p className="text-sm text-white/60 font-medium">Nenhuma meta criada</p>
           <p className="text-xs mt-1">Defina objetivos e acompanhe seu progresso</p>
         </div>
@@ -357,7 +354,7 @@ function Metas() {
                       <p className="text-white/50 text-xs mt-0.5">
                         Prazo: {fmtDate(m.prazo)}
                         {dias !== null && !concluida && (
-                          <span style={{ color: dias < 0 ? '#f43f5e' : dias <= 30 ? '#f59e0b' : 'rgba(255,255,255,0.5)' }}>
+                          <span style={{ color: dias < 0 ? '#fb7185' : dias <= 30 ? '#fbbf24' : 'rgba(255,255,255,0.5)' }}>
                             {' '}· {dias < 0 ? `${Math.abs(dias)}d atrasado` : dias === 0 ? 'Hoje!' : `${dias}d restantes`}
                           </span>
                         )}
@@ -380,10 +377,7 @@ function Metas() {
                     <span className="text-white/70 text-xs">{fmt(m.valorAtual || 0)}</span>
                     <span className="text-white/50 text-xs">{fmt(m.valorAlvo)}</span>
                   </div>
-                  <div className="h-2.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
-                    <div className="h-full rounded-full transition-all"
-                      style={{ width: `${pct}%`, background: concluida ? '#22c55e' : m.cor }} />
-                  </div>
+                  <BarraProgresso pct={pct} {...(concluida ? { estado: 'ok' } : { cor: m.cor })} altura={10} />
                   <div className="flex justify-between mt-1">
                     <span className="text-white/40 text-[10px]">{Math.round(pct)}% guardado</span>
                     {!concluida && <span className="text-white/40 text-[10px]">faltam {fmt(m.valorAlvo - (m.valorAtual || 0))}</span>}
@@ -491,13 +485,13 @@ export default function Planejamento({ month, year }) {
     <div className="flex flex-col h-full animate-fade-in">
       {/* Tabs */}
       <div className="flex gap-0 px-4 pt-4 pb-0 flex-shrink-0">
-        {[['orcamento','📊 Orçamento'],['metas','🎯 Metas']].map(([val, lbl]) => (
+        {[['orcamento','Orçamento', ChartColumn],['metas','Metas', Target]].map(([val, lbl, Icone]) => (
           <button key={val} onClick={() => setTab(val)}
-            className="flex-1 py-2.5 text-sm font-semibold transition-all rounded-t-xl"
+            className="flex-1 py-2.5 text-sm font-semibold transition-all rounded-t-xl inline-flex items-center justify-center gap-1.5"
             style={tab === val
               ? { background: 'rgba(255,255,255,0.06)', color: '#ffffff', borderBottom: '2px solid #22c55e' }
               : { color: 'rgba(255,255,255,0.4)', borderBottom: '2px solid transparent' }}>
-            {lbl}
+            <Icone size={16} strokeWidth={2} aria-hidden="true" />{lbl}
           </button>
         ))}
       </div>

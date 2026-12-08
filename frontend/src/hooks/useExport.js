@@ -1,3 +1,4 @@
+import { PALETA_VERDE } from '../lib/paleta';
 const DIVIDA_KEY  = 'financeiro_dividas';
 const RECEITA_KEY = 'financeiro_receitas';
 const CARTAO_KEY  = 'planeje_cartoes';
@@ -6,7 +7,7 @@ const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','A
 
 // Mesma paleta categórica usada nos rankings da tela de Gráficos (Graficos.jsx)
 // — mantém a identidade visual do app também no PDF exportado.
-const CATEGORICAL_COLORS = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#008300','#9085e9','#e66767'];
+const CATEGORICAL_COLORS = PALETA_VERDE;
 
 // Logo oficial do Planeje, embutida como SVG inline (não como <img src> pra um
 // domínio externo) — garante que a marca sempre renderize no PDF/impressão,

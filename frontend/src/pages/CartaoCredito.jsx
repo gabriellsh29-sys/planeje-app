@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { CreditCard, Receipt } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
 import IconeLancamento from '../components/IconeLancamento';
@@ -212,7 +213,7 @@ export default function CartaoCredito({ month, year }) {
       <div className="flex-1 overflow-y-auto p-4 pb-8 space-y-4">
         {!cartaoSelecionado ? (
           <div className="flex flex-col items-center justify-center py-16 text-white/40">
-            <span className="text-5xl mb-4 opacity-30">💳</span>
+            <CreditCard size={48} strokeWidth={1.5} className="mb-4 opacity-40" aria-hidden="true" />
             <p className="text-sm text-white/60 font-medium">Nenhum cartão cadastrado</p>
             <p className="text-xs mt-1">Adicione seu cartão de crédito</p>
           </div>
@@ -251,7 +252,7 @@ export default function CartaoCredito({ month, year }) {
               <div className="mt-3">
                 <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.15)' }}>
                   <div className="h-full rounded-full transition-all"
-                    style={{ width: `${Math.min(100, limiteUsado)}%`, background: limiteUsado >= 90 ? '#f43f5e' : limiteUsado >= 70 ? '#f59e0b' : 'rgba(255,255,255,0.8)' }} />
+                    style={{ width: `${Math.min(100, limiteUsado)}%`, background: limiteUsado >= 90 ? '#fb7185' : limiteUsado >= 70 ? '#fbbf24' : 'rgba(255,255,255,0.8)' }} />
                 </div>
                 <p className="text-white/50 text-[9px] mt-1">{Math.round(limiteUsado)}% do limite utilizado</p>
               </div>
@@ -266,7 +267,7 @@ export default function CartaoCredito({ month, year }) {
               </div>
               <div className="card-premium p-3 text-center">
                 <p className="text-white/50 text-[10px]">Vence em</p>
-                <p className="font-bold text-lg" style={{ color: diasPag <= 5 ? '#f43f5e' : '#ffffff' }}>
+                <p className="font-bold text-lg" style={{ color: diasPag <= 5 ? '#fb7185' : '#ffffff' }}>
                   {diasPag === 0 ? 'Hoje' : `${diasPag}d`}
                 </p>
                 <p className="text-white/40 text-[9px]">dia {cartaoSelecionado.diaPagamento} de cada mês</p>
@@ -277,7 +278,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setShowFormLanc(true)}
                 className="flex-1 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all"
-                style={{ background: 'rgba(201,168,76,0.1)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                style={{ background: 'rgba(148,163,184,0.1)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                 + Lançamento
               </button>
               <button onClick={() => setShowPagar(true)}
@@ -308,7 +309,7 @@ export default function CartaoCredito({ month, year }) {
               )}
               {lancamentosFiltrados.length === 0 ? (
                 <div className="flex flex-col items-center py-8 text-white/30">
-                  <span className="text-3xl mb-2 opacity-40">🧾</span>
+                  <Receipt size={32} strokeWidth={1.5} className="mb-2 opacity-50" aria-hidden="true" />
                   <p className="text-sm">{lancamentos.length === 0 ? 'Nenhum lançamento neste mês' : 'Nenhum resultado encontrado'}</p>
                 </div>
               ) : (
@@ -469,7 +470,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setShowPagar(false)} className="btn-ghost flex-1">Cancelar</button>
               <button onClick={marcarFaturaPaga} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: faturaPaga ? 'rgba(244,63,94,0.15)' : 'rgba(34,197,94,0.15)', color: faturaPaga ? '#f43f5e' : '#22c55e', border: `1px solid ${faturaPaga ? 'rgba(244,63,94,0.3)' : 'rgba(34,197,94,0.3)'}` }}>
+                style={{ background: faturaPaga ? 'rgba(244,63,94,0.15)' : 'rgba(34,197,94,0.15)', color: faturaPaga ? '#fb7185' : '#22c55e', border: `1px solid ${faturaPaga ? 'rgba(244,63,94,0.3)' : 'rgba(34,197,94,0.3)'}` }}>
                 {faturaPaga ? 'Desmarcar' : 'Confirmar'}
               </button>
             </div>
@@ -490,7 +491,7 @@ export default function CartaoCredito({ month, year }) {
             <div className="flex gap-3">
               <button onClick={() => setConfirmRemoverCartao(false)} className="btn-ghost flex-1">Cancelar</button>
               <button onClick={() => removerCartao(cartaoSelecionado.id)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: 'rgba(244,63,94,0.15)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.3)' }}>
+                style={{ background: 'rgba(244,63,94,0.15)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.3)' }}>
                 Remover
               </button>
             </div>

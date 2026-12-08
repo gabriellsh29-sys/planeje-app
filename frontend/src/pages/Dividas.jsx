@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import BarraProgresso from '../components/BarraProgresso';
 import { createPortal } from 'react-dom';
 import CalculatorModal from '../components/CalculatorModal';
 import IconeLancamento from '../components/IconeLancamento';
@@ -789,9 +790,9 @@ export default function Dividas({ month, year }) {
           <button key={val} onClick={() => setFilter(val)}
             className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
             style={filter === val ? {
-              background: val === 'pagas' ? 'rgba(34,197,94,0.12)' : val === 'pendentes' ? 'rgba(244,63,94,0.1)' : 'rgba(201,168,76,0.1)',
-              color: val === 'pagas' ? '#22c55e' : val === 'pendentes' ? '#f43f5e' : '#c9a84c',
-              border: `1px solid ${val === 'pagas' ? 'rgba(34,197,94,0.2)' : val === 'pendentes' ? 'rgba(244,63,94,0.2)' : 'rgba(201,168,76,0.2)'}`,
+              background: val === 'pagas' ? 'rgba(34,197,94,0.12)' : val === 'pendentes' ? 'rgba(244,63,94,0.1)' : 'rgba(148,163,184,0.1)',
+              color: val === 'pagas' ? '#22c55e' : val === 'pendentes' ? '#fb7185' : '#cbd5e1',
+              border: `1px solid ${val === 'pagas' ? 'rgba(34,197,94,0.2)' : val === 'pendentes' ? 'rgba(244,63,94,0.2)' : 'rgba(148,163,184,0.2)'}`,
             } : { color: 'rgba(255,255,255,0.45)', border: '1px solid transparent' }}
           >{label}</button>
         ))}
@@ -856,7 +857,7 @@ export default function Dividas({ month, year }) {
               {activeCount > 0 && (
                 <button onClick={() => { setFilterCategorias([]); setFilterVencs([]); setFilterDias([]); }}
                   className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
-                  style={{ background: 'rgba(244,63,94,0.08)', color: '#f43f5e', border: '1px solid rgba(244,63,94,0.2)' }}>
+                  style={{ background: 'rgba(244,63,94,0.08)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.2)' }}>
                   <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd"/></svg>
                   Limpar ({activeCount})
                 </button>
@@ -915,8 +916,8 @@ export default function Dividas({ month, year }) {
             // vermelho de alerta em vez de dourado — mesmo com % alto (ex: 6 de 7),
             // dourado passava a impressão de que já estava tudo certo, quando na
             // verdade ainda falta efetivar o pagamento desta parcela específica.
-            const pctColor = !st.pago ? '#f43f5e' : (pct === 100 ? '#22c55e' : '#c9a84c');
-            const valorColor = st.pago ? '#22c55e' : vencida ? '#f59e0b' : '#f43f5e';
+            const pctColor = pct === 100 ? '#4ade80' : '#5eead4';
+            const valorColor = st.pago ? '#22c55e' : vencida ? '#fbbf24' : '#fb7185';
 
             return (
               <div key={`${d.id}_${d._m}_${d._y}`} className="card-premium cursor-pointer transition-all active:scale-[0.99]"
@@ -941,19 +942,19 @@ export default function Dividas({ month, year }) {
                         <span className="text-[10px] text-white/70">{campos.categoria}</span>
                         {isFixa && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(201,168,76,0.12)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                            style={{ background: 'rgba(148,163,184,0.12)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                             Fixa · {d.periodicidade || 'Mensal'}
                           </span>
                         )}
                         {isParcelada && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(201,168,76,0.12)', color: '#c9a84c', border: '1px solid rgba(201,168,76,0.2)' }}>
+                            style={{ background: 'rgba(148,163,184,0.12)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.2)' }}>
                             {parcelaAtual}/{d.totalParcelas}x · {d.periodicidade || 'Mensal'}
                           </span>
                         )}
                         {vencida && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.2)' }}>
+                            style={{ background: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.2)' }}>
                             Vencida
                           </span>
                         )}
@@ -975,10 +976,10 @@ export default function Dividas({ month, year }) {
                   {/* ── Linha 3: vencimento ── */}
                   {vencAjustado && (
                     <div className="flex items-center gap-1.5 mt-2 ml-12">
-                      <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 flex-shrink-0" style={{ color: vencida ? '#f59e0b' : 'rgba(255,255,255,0.35)' }}>
+                      <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 flex-shrink-0" style={{ color: vencida ? '#fbbf24' : 'rgba(255,255,255,0.35)' }}>
                         <path d="M3.5 0a.5.5 0 01.5.5V1h8V.5a.5.5 0 011 0V1h1a2 2 0 012 2v11a2 2 0 01-2 2H2a2 2 0 01-2-2V3a2 2 0 012-2h1V.5a.5.5 0 01.5-.5zM1 4v10a1 1 0 001 1h12a1 1 0 001-1V4H1z"/>
                       </svg>
-                      <span className="text-[11px] font-medium" style={{ color: vencida ? '#f59e0b' : 'rgba(255,255,255,0.8)' }}>
+                      <span className="text-[11px] font-medium" style={{ color: vencida ? '#fbbf24' : 'rgba(255,255,255,0.8)' }}>
                         Venc: {fmtDate(vencAjustado)}
                       </span>
                       {st.pago && st.pagamentoData && (
@@ -1010,9 +1011,7 @@ export default function Dividas({ month, year }) {
                         <span className="text-[10px] text-white/70">{parcelaAtual - 1 + (st.pago ? 1 : 0)} de {d.totalParcelas} pagas</span>
                         <span className="text-[10px] font-semibold" style={{ color: pctColor }}>{pct}%</span>
                       </div>
-                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pctColor }} />
-                      </div>
+                      <BarraProgresso pct={pct} estado={pct === 100 ? 'ok' : 'teal'} altura={6} />
                     </div>
                   )}
 
@@ -1092,7 +1091,7 @@ export default function Dividas({ month, year }) {
         const progressPct = isParcelada && d.totalParcelas > 0 ? Math.round(parcelasPagas / d.totalParcelas * 100) : 0;
         // Mesma regra da lista: enquanto a parcela atual não for paga, cor de alerta
         // em vez de dourado — evita dar a impressão de que já está tudo em dia.
-        const progressColor = !st.pago ? '#f43f5e' : (progressPct === 100 ? '#22c55e' : '#c9a84c');
+        const progressColor = progressPct === 100 ? '#4ade80' : '#5eead4';
 
         // Dias de atraso
         let diasAtraso = 0;
@@ -1173,10 +1172,7 @@ export default function Dividas({ month, year }) {
                         <span className="text-text-3 text-xs">Efetivado / Pendente</span>
                         <span className="text-text-2 text-xs font-medium">{fmt(valorEfetivado)} / {fmt(valorPendente)}</span>
                       </div>
-                      <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                        <div className="h-full rounded-full transition-all"
-                          style={{ width: `${progressPct}%`, background: progressColor }} />
-                      </div>
+                      <BarraProgresso pct={progressPct} estado={progressPct === 100 ? 'ok' : 'teal'} altura={8} />
                       <div className="flex justify-between mt-1">
                         <span className="text-text-3 text-[10px]">{parcelasPagas} pagas</span>
                         <span className="text-[10px] font-medium" style={{ color: progressColor }}>{progressPct}%</span>
@@ -1298,7 +1294,7 @@ export default function Dividas({ month, year }) {
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {ordenarAZ(categorias.filter(c => !CATEGORIAS_PADRAO.includes(c))).map(c => (
                       <div key={c} className="flex items-center gap-1 badge text-gold"
-                        style={{ background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.2)' }}>
+                        style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.2)' }}>
                         <span className="text-[10px]">{c}</span>
                         <button type="button" onClick={() => removerCategoria(c)} className="text-gold/50 hover:text-expense transition text-xs leading-none">×</button>
                       </div>
