@@ -25,16 +25,35 @@ describe('estoque', () => {
     const v1 = E.vender({ cliente: 'Tatiana', itens: [item], pago: false });
     E.vender({ cliente: 'tatiana ', itens: [{ ...item, qtd: 1 }], pago: false });
     expect(saldo(id)).toBe(2);
-    const contas = E.aReceberPorCliente(E.ler(E.K_VENDAS));
-    expect(contas).toHaveLength(1);
-    expect(contas[0].total).toBe(45);
-
-    const [ano, mes] = E.hoje().split('-').map(Number);
-    expect(E.resumoMes(E.ler(E.K_VENDAS), mes, ano)).toEqual({ vendido: 45, lucro: 27, recebido: 0, aReceber: 45 });
-    E.marcarPago(contas[0].vendas.map(v => v.id), true);
-    expect(E.resumoMes(E.ler(E.K_VENDAS), mes, ano).recebido).toBe(45);
+    const contas = () => E.aReceberPorCliente(E.ler(E.K_VENDAS), E.ler(E.K_PAGAMENTOS));
+    const resumo = () => { const [ano, mes] = E.hoje().split('-').map(Number); return E.resumoMes(E.ler(E.K_VENDAS), E.ler(E.K_PAGAMENTOS), mes, ano); };
+    expect(contas()).toHaveLength(1);
+    expect(contas()[0].total).toBe(45);
+    expect(resumo()).toEqual({ vendido: 45, lucro: 27, recebido: 0, aReceber: 45 });
+    E.receber(contas()[0].vendas.map(v => v.id));
+    expect(resumo().recebido).toBe(45);
+    expect(contas()).toHaveLength(0);
     E.excluirVenda(v1.id);
     expect(saldo(id)).toBe(4);
+    expect(resumo().recebido).toBe(15);
+  });
+
+  it('parcelas de 1 a 3, sem entrada, com valores livres dentro do total', () => {
+    expect(E.dividirParcelas(100, 3)).toEqual([33.33, 33.33, 33.34]);
+    expect(E.dividirParcelas(200, 3, [120])).toEqual([120, 40, 40]);
+    expect(E.dividirParcelas(200, 2, [999])).toEqual([200, 0]);
+    const { id } = E.cadastrar({ tipo: 'Chapinha', modelo: '', qtd: 2 });
+    const v = E.vender({ cliente: 'Ana', parcelas: [50, 150], itens: [{ produtoId: id, nome: 'Chapinha', qtd: 1, preco: 200 }] });
+    const pg = () => E.ler(E.K_PAGAMENTOS);
+    expect(E.falta(v, pg())).toBe(200);
+    expect(E.proximaParcela(v, pg())).toEqual({ numero: 1, de: 2, valor: 50 });
+    E.receber([v.id], 80);
+    expect(E.proximaParcela(v, pg())).toEqual({ numero: 2, de: 2, valor: 120 });
+    E.receber([v.id], 500);
+    expect(E.falta(v, pg())).toBe(0);
+    expect(pg().map(p => p.valor)).toEqual([80, 120]);
+    E.estornar(pg()[1]);
+    expect(E.falta(v, pg())).toBe(120);
   });
 
   it('editar a quantidade lança a diferença e a lista colada é entendida', () => {
@@ -44,6 +63,18 @@ describe('estoque', () => {
     expect(E.lerLinhas('3 USB - C\n\n2x suporte moto\nfone')).toEqual([
       { qtd: 3, nome: 'USB - C' }, { qtd: 2, nome: 'suporte moto' }, { qtd: 1, nome: 'fone' },
     ]);
+  });
+
+  it('texto de cobrança com itens, total e parcelas', () => {
+    const itens = [{ produtoId: 'a', nome: 'Película', qtd: 1, preco: 20 }, { produtoId: 'b', nome: 'Chapinha', qtd: 1, preco: 180 }];
+    const v = E.vender({ cliente: 'Ana', parcelas: [120, 80], itens });
+    const texto = () => E.textoCobranca(E.aReceberPorCliente([v], E.ler(E.K_PAGAMENTOS))[0], E.ler(E.K_PAGAMENTOS));
+    expect(texto()).toContain('• 1 Película R$ 20,00\n\n• 1 Chapinha R$ 180,00');
+    expect(texto()).toContain('*Total a pagar,* R$ 200,00\n\nEm 2 parcelas:\n\n1ª R$ 120,00\n2ª R$ 80,00');
+    expect(texto().endsWith('*Chave PIX:*')).toBe(true);
+    localStorage.setItem(E.K_VENDAS, JSON.stringify([v]));
+    E.receber([v.id], 120);
+    expect(texto()).toContain('*Falta pagar,* R$ 80,00\n\nParcela 2 de 2: R$ 80,00');
   });
 
   it('só o dono vê o estoque', () => {
