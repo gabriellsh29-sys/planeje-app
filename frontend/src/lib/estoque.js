@@ -178,27 +178,23 @@ export function textoCobranca(conta, pagamentos) {
   }));
   const total = conta.vendas.reduce((s, v) => s + totalVenda(v), 0);
   const pago = total - conta.total;
-  // Linhas em branco de propósito: no WhatsApp o texto corrido fica difícil de ler.
   const linhas = [
     'Olá, tudo bem? 😊',
-    '',
     'Seguem os produtos adquiridos com a *GR Eletrônicos*:',
-    '',
     '*Itens:*',
     '',
-    [...itens].map(([nome, i]) => `• ${i.qtd} ${nome} ${reais(i.valor)}`).join('\n\n'),
-    '',
+    ...[...itens].map(([nome, i]) => `• ${i.qtd} ${nome} ${reais(i.valor)}`),
     '',
   ];
-  if (cent(pago) > 0) linhas.push(`Total: ${reais(total)}`, '', `Já pago: ${reais(pago)}`, '', `*Falta pagar,* ${reais(conta.total)}`);
+  if (cent(pago) > 0) linhas.push(`Total: ${reais(total)}`, `Já pago: ${reais(pago)}`, `*Falta pagar,* ${reais(conta.total)}`);
   else linhas.push(`*Total a pagar,* ${reais(conta.total)}`);
   const v = conta.vendas.length === 1 ? conta.vendas[0] : null;
   if (v?.parcelas) {
     const prox = proximaParcela(v, pagamentos);
-    if (cent(pago) > 0) linhas.push('', `Parcela ${prox.numero} de ${prox.de}: ${reais(prox.valor)}`);
-    else linhas.push('', `Em ${v.parcelas.length} parcelas:`, '', v.parcelas.map((valor, n) => `${n + 1}ª ${reais(valor)}`).join('\n'));
+    if (cent(pago) > 0) linhas.push(`Parcela ${prox.numero} de ${prox.de}: ${reais(prox.valor)}`);
+    else linhas.push(`Em ${v.parcelas.length} parcelas: ${v.parcelas.map(reais).join(' + ')}`);
   }
-  linhas.push('', '', 'Assim que realizar o pagamento, por favor me envie o comprovante. Obrigado! 🙏', '', '', '*Chave PIX:*');
+  linhas.push('', 'Assim que realizar o pagamento, por favor me envie o comprovante. Obrigado! 🙏', '', '*Chave PIX:*');
   return linhas.join('\n');
 }
 
