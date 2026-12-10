@@ -7,6 +7,7 @@ export const K_PRODUTOS = 'planeje_estoque_produtos';
 export const K_ENTRADAS = 'planeje_estoque_entradas';
 export const K_VENDAS = 'planeje_estoque_vendas';
 export const K_PAGAMENTOS = 'planeje_estoque_pagamentos';
+export const K_PEDIDOS = 'planeje_estoque_pedidos';
 
 export function ler(chave) {
   try { const v = JSON.parse(localStorage.getItem(chave) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -21,10 +22,11 @@ export function hoje() {
 
 // "Película iPhone XR", "pelicula  IPHONE-XR" e "PELÍCULA IPHONEXR" são o mesmo produto.
 export const chaveNome = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-export const nomeProduto = (p) => [p.tipo, p.modelo].filter(Boolean).join(' ');
+// O acabamento (vidro, fosca, privacidade...) faz parte do produto: cada um conta separado.
+export const nomeProduto = (p) => [p.tipo, p.variacao, p.modelo].map(s => (s || '').trim()).filter(Boolean).join(' ');
 
-export function acharProduto(produtos, tipo, modelo) {
-  const k = chaveNome(`${tipo || ''}${modelo || ''}`);
+export function acharProduto(produtos, dados) {
+  const k = chaveNome(nomeProduto(dados));
   return k ? produtos.find(p => chaveNome(nomeProduto(p)) === k) || null : null;
 }
 
@@ -44,9 +46,9 @@ function lancarEntrada(produtoId, qtd) {
 }
 
 // Cadastra; se o produto já existe, soma a quantidade e atualiza preço/custo informados.
-export function cadastrar({ tipo, modelo, qtd = 0, preco = 0, custo = 0 }) {
+export function cadastrar({ tipo, variacao, modelo, qtd = 0, preco = 0, custo = 0 }) {
   const produtos = ler(K_PRODUTOS);
-  const existente = acharProduto(produtos, tipo, modelo);
+  const existente = acharProduto(produtos, { tipo, variacao, modelo });
   let id;
   if (existente) {
     id = existente.id;
@@ -55,15 +57,15 @@ export function cadastrar({ tipo, modelo, qtd = 0, preco = 0, custo = 0 }) {
     }
   } else {
     id = newId();
-    gravar(K_PRODUTOS, [...produtos, { id, tipo: (tipo || '').trim(), modelo: (modelo || '').trim(), preco, custo, updatedAt: agora() }]);
+    gravar(K_PRODUTOS, [...produtos, { id, tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), modelo: (modelo || '').trim(), preco, custo, updatedAt: agora() }]);
   }
   lancarEntrada(id, qtd);
   return { id, somou: !!existente };
 }
 
 // Edita o cadastro e, se a quantidade contada for outra, lança a diferença como ajuste.
-export function editarProduto(id, { tipo, modelo, preco, custo, qtd }) {
-  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: tipo.trim(), modelo: modelo.trim(), preco, custo, updatedAt: agora() } : p));
+export function editarProduto(id, { tipo, variacao = '', modelo, preco, custo, qtd }) {
+  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: tipo.trim(), variacao: variacao.trim(), modelo: modelo.trim(), preco, custo, updatedAt: agora() } : p));
   const atual = saldoPorProduto(ler(K_ENTRADAS), ler(K_VENDAS))[id] || 0;
   lancarEntrada(id, qtd - atual);
 }
@@ -164,6 +166,42 @@ export function aReceberPorCliente(vendas, pagamentos = []) {
     c.vendas.push(v); c.total = (cent(c.total) + cent(resta)) / 100;
   });
   return [...m.values()].sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR'));
+}
+
+// ── Pedidos: o que o cliente pediu e ainda não foi entregue ──
+// status: 'buscar' (falta conseguir) → 'chegou' (já está no estoque) → 'entregue' (vendido).
+export function pedir({ cliente, tipo, variacao, modelo, qtd = 1 }) {
+  const partes = { tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), modelo: (modelo || '').trim() };
+  const pedido = {
+    id: newId(), cliente: (cliente || '').trim(), ...partes, produto: nomeProduto(partes),
+    qtd: Math.max(qtd, 1), data: hoje(), status: 'buscar', updatedAt: agora(),
+  };
+  gravar(K_PEDIDOS, [...ler(K_PEDIDOS), pedido]);
+  return pedido;
+}
+
+export function mudarPedidos(ids, status) {
+  gravar(K_PEDIDOS, ler(K_PEDIDOS).map(p => ids.includes(p.id) ? { ...p, status, updatedAt: agora() } : p));
+}
+
+export function excluirPedido(id) { gravar(K_PEDIDOS, ler(K_PEDIDOS).filter(p => p.id !== id)); }
+
+// O que comprou entra no estoque (soma no produto de mesmo nome, ou cria um).
+export function chegouPedido(pedido) {
+  const { id } = cadastrar({ tipo: pedido.tipo, variacao: pedido.variacao, modelo: pedido.modelo, qtd: pedido.qtd });
+  mudarPedidos([pedido.id], 'chegou');
+  return id;
+}
+
+// Lista de compras: pedidos "buscar" somados por produto.
+export function paraBuscar(pedidos) {
+  const m = new Map();
+  pedidos.filter(p => p.status === 'buscar').forEach(p => {
+    const k = chaveNome(p.produto);
+    const atual = m.get(k) || { produto: p.produto, qtd: 0 };
+    m.set(k, { produto: atual.produto, qtd: atual.qtd + p.qtd });
+  });
+  return [...m.values()].sort((a, b) => a.produto.localeCompare(b.produto, 'pt-BR'));
 }
 
 const reais = (v) => `R$ ${(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

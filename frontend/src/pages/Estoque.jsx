@@ -42,34 +42,58 @@ function Janela({ titulo, onClose, children }) {
   );
 }
 
+const ACABAMENTOS = {
+  pelicula: ['Vidro', '3D', 'Fosca', 'Privacidade', 'Privacidade fosca', 'Cerâmica', 'Hidrogel'],
+  capinha: ['Transparente', 'Silicone', 'MagSafe', 'Couro', 'Anti-impacto'],
+};
+
+// Produto + acabamento + modelo, iguais no cadastro e no pedido (para os nomes baterem).
+function CamposProduto({ valor, onChange, tipos }) {
+  const acabamentos = ACABAMENTOS[E.chaveNome(valor.tipo)] || [];
+  const chips = (lista, campo) => (
+    <div className="est-chips">
+      {lista.map(t => {
+        const ativo = E.chaveNome(t) === E.chaveNome(valor[campo]);
+        return <button type="button" key={t} className={`est-chip ${ativo ? 'ativo' : ''}`} onClick={() => onChange({ [campo]: ativo ? '' : t })}>{t}</button>;
+      })}
+    </div>
+  );
+  return (
+    <>
+      <label className="est-rotulo">Produto
+        <input className="est-campo" value={valor.tipo} onChange={e => onChange({ tipo: e.target.value })} placeholder="Película, Cabo..." />
+      </label>
+      {chips(tipos, 'tipo')}
+      <label className="est-rotulo">Acabamento <span className="font-normal">(se tiver)</span>
+        <input className="est-campo" value={valor.variacao} onChange={e => onChange({ variacao: e.target.value })} placeholder="Vidro, fosca, privacidade..." />
+      </label>
+      {acabamentos.length > 0 && chips(acabamentos, 'variacao')}
+      <label className="est-rotulo">Modelo
+        <input className="est-campo" value={valor.modelo} onChange={e => onChange({ modelo: e.target.value })} placeholder="iPhone XR, USB-C..." />
+      </label>
+    </>
+  );
+}
+
 function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose }) {
-  const [tipo, setTipo] = useState(produto?.tipo || '');
-  const [modelo, setModelo] = useState(produto?.modelo || '');
+  const [dados, setDados] = useState({ tipo: produto?.tipo || '', variacao: produto?.variacao || '', modelo: produto?.modelo || '' });
   const [qtd, setQtd] = useState(produto ? String(saldo) : '1');
   const [preco, setPreco] = useState(produto?.preco || 0);
   const [custo, setCusto] = useState(produto?.custo || 0);
   const [excluindo, setExcluindo] = useState(false);
-  const existente = !produto && E.acharProduto(produtos, tipo, modelo);
+  const existente = !produto && E.acharProduto(produtos, dados);
   const tipos = [...new Set([...TIPOS, ...produtos.map(p => p.tipo).filter(Boolean)])];
 
   const salvar = (e) => {
     e.preventDefault();
-    if (!tipo.trim() && !modelo.trim()) return;
-    onSalvar({ tipo, modelo, qtd: parseInt(qtd || '0', 10), preco, custo });
+    if (!dados.tipo.trim() && !dados.modelo.trim()) return;
+    onSalvar({ ...dados, qtd: parseInt(qtd || '0', 10), preco, custo });
   };
 
   return (
     <Janela titulo={produto ? 'Editar produto' : 'Novo produto'} onClose={onClose}>
       <form onSubmit={salvar} className="space-y-3">
-        <label className="est-rotulo">Produto
-          <input className="est-campo" value={tipo} onChange={e => setTipo(e.target.value)} placeholder="Película, Cabo..." />
-        </label>
-        <div className="est-chips">
-          {tipos.map(t => <button type="button" key={t} className={`est-chip ${E.chaveNome(t) === E.chaveNome(tipo) ? 'ativo' : ''}`} onClick={() => setTipo(t)}>{t}</button>)}
-        </div>
-        <label className="est-rotulo">Modelo
-          <input className="est-campo" value={modelo} onChange={e => setModelo(e.target.value)} placeholder="iPhone XR, USB-C..." />
-        </label>
+        <CamposProduto valor={dados} onChange={m => setDados(d => ({ ...d, ...m }))} tipos={tipos} />
         {existente && <p className="est-aviso">Já existe <b>{E.nomeProduto(existente)}</b>. A quantidade vai somar nele.</p>}
         <label className="est-rotulo">{produto ? 'Quantidade em estoque' : 'Quantidade'}
           <input className="est-campo" inputMode="numeric" value={qtd} onChange={e => setQtd(e.target.value.replace(/\D/g, ''))} />
@@ -116,6 +140,8 @@ export default function Estoque({ month, year }) {
   const [vezes, setVezes] = useState(1);          // parcelas da venda a receber
   const [fixos, setFixos] = useState([]);         // valores digitados (a última fecha o total)
   const [recebendo, setRecebendo] = useState(null); // { id, valor }
+  const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', modelo: '', qtd: '1' });
+  const [entregando, setEntregando] = useState([]);   // pedidos que a venda em andamento vai encerrar
   const [copiado, setCopiado] = useState('');       // cliente cuja cobrança acabou de ser copiada
 
   const recarregar = () => setVer(v => v + 1);
@@ -124,10 +150,10 @@ export default function Estoque({ month, year }) {
     return () => window.removeEventListener('planeje-sync', recarregar);
   }, []);
 
-  const { produtos, vendas, pagamentos, saldo } = useMemo(() => {
+  const { produtos, vendas, pagamentos, pedidos, saldo } = useMemo(() => {
     const produtos = E.ler(E.K_PRODUTOS).sort((a, b) => E.nomeProduto(a).localeCompare(E.nomeProduto(b), 'pt-BR'));
     const vendas = E.ler(E.K_VENDAS);
-    return { produtos, vendas, pagamentos: E.ler(E.K_PAGAMENTOS), saldo: E.saldoPorProduto(E.ler(E.K_ENTRADAS), vendas) };
+    return { produtos, vendas, pagamentos: E.ler(E.K_PAGAMENTOS), pedidos: E.ler(E.K_PEDIDOS), saldo: E.saldoPorProduto(E.ler(E.K_ENTRADAS), vendas) };
   }, [ver]);
 
   const k = E.chaveNome(busca);
@@ -139,6 +165,9 @@ export default function Estoque({ month, year }) {
   const pagasNoMes = vendas.flatMap(v => E.recebimentos(v, pagamentos).map(p => ({ ...p, venda: v })))
     .filter(p => p.data?.startsWith(`${year}-${String(month).padStart(2, '0')}`)).reverse();
 
+  const abertos = pedidos.filter(p => p.status !== 'entregue');
+  const compras = E.paraBuscar(pedidos);
+  const acharPorNome = (nome) => produtos.find(p => E.chaveNome(E.nomeProduto(p)) === E.chaveNome(nome));
   const itens = produtos.filter(p => carrinho[p.id]?.qtd).map(p => ({
     produtoId: p.id, nome: E.nomeProduto(p), qtd: carrinho[p.id].qtd, preco: carrinho[p.id].preco, custo: p.custo,
   }));
@@ -154,7 +183,13 @@ export default function Estoque({ month, year }) {
     if (!itens.length) return;
     if (!pago && !cliente.trim()) { setErro('Escreva o nome do cliente para deixar a receber.'); return; }
     const venda = E.vender({ cliente, itens, pago, parcelas: pago ? null : parcelas });
-    registrarDesfazer(pago ? 'Venda à vista registrada' : 'Venda a receber registrada', [{ chave: E.K_VENDAS, id: venda.id, antes: null }]);
+    // pedidos do mesmo cliente cujo produto entrou nesta venda ficam entregues
+    const entregues = pedidos.filter(p => entregando.includes(p.id)
+      && E.chaveNome(p.cliente) === E.chaveNome(cliente) && itens.some(i => E.chaveNome(i.nome) === E.chaveNome(p.produto)));
+    const antesPedidos = entregues.map(p => ({ chave: E.K_PEDIDOS, id: p.id, antes: lerItem(E.K_PEDIDOS, p.id) }));
+    if (entregues.length) E.mudarPedidos(entregues.map(p => p.id), 'entregue');
+    setEntregando([]);
+    registrarDesfazer(pago ? 'Venda à vista registrada' : 'Venda a receber registrada', [{ chave: E.K_VENDAS, id: venda.id, antes: null }, ...antesPedidos]);
     setCarrinho({}); setCliente(''); setErro(''); setBusca(''); setVezes(1); setFixos([]); recarregar();
     setAba('receber');
   };
@@ -190,6 +225,33 @@ export default function Estoque({ month, year }) {
     } catch { setCopiado('erro:' + c.chave); }
   };
 
+  const anotar = (e) => {
+    e.preventDefault();
+    if (!pedido.cliente.trim() || !(pedido.tipo.trim() || pedido.modelo.trim())) { setErro('Escreva o cliente e o que ele pediu.'); return; }
+    const novo = E.pedir({ ...pedido, qtd: parseInt(pedido.qtd || '1', 10) });
+    registrarDesfazer('Pedido anotado', [{ chave: E.K_PEDIDOS, id: novo.id, antes: null }]);
+    setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
+    setErro(''); recarregar();
+  };
+
+  const chegou = (p) => { E.chegouPedido(p); recarregar(); };
+
+  const venderPedido = (p) => {
+    const prod = acharPorNome(p.produto);
+    if (!prod) return;
+    setCliente(p.cliente);
+    setCarrinho({ [prod.id]: { qtd: Math.min(p.qtd, saldo[prod.id] || 0), preco: prod.preco } });
+    setEntregando([p.id]); setVezes(1); setFixos([]); setBusca(''); setErro('');
+    setAba('vender');
+  };
+
+  const apagarPedido = (p) => {
+    const antes = lerItem(E.K_PEDIDOS, p.id);
+    E.excluirPedido(p.id);
+    registrarDesfazer('Pedido apagado', [{ chave: E.K_PEDIDOS, id: p.id, antes }]);
+    recarregar();
+  };
+
   const salvarProduto = (dados) => {
     if (form?.id) E.editarProduto(form.id, dados); else E.cadastrar(dados);
     setForm(null); recarregar();
@@ -198,9 +260,10 @@ export default function Estoque({ month, year }) {
   return (
     <div className={`est ${aba === 'vender' && itens.length ? 'com-rodape' : ''}`}>
       <div className="est-abas" role="tablist">
-        {[['produtos', 'Produtos'], ['vender', 'Vender'], ['receber', 'A receber']].map(([id, rotulo]) => (
-          <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setBusca(''); }}>
+        {[['produtos', 'Produtos'], ['pedidos', 'Pedidos'], ['vender', 'Vender'], ['receber', 'A receber']].map(([id, rotulo]) => (
+          <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setBusca(''); setErro(''); }}>
             {rotulo}{id === 'receber' && contas.length > 0 && <span className="est-bola">{contas.length}</span>}
+            {id === 'pedidos' && abertos.length > 0 && <span className="est-bola">{abertos.length}</span>}
           </button>
         ))}
       </div>
@@ -225,6 +288,50 @@ export default function Estoque({ month, year }) {
                 <span className={`est-qtd ${q <= 0 ? 'zerado' : q === 1 ? 'acabando' : ''}`}>{q <= 0 ? 'zerado' : `${q} un.`}</span>
                 <Pencil size={15} className="est-sub" aria-hidden="true" />
               </button>
+            );
+          })}
+        </>
+      )}
+
+      {aba === 'pedidos' && (
+        <>
+          <form onSubmit={anotar} className="est-card space-y-3">
+            <label className="est-rotulo">Cliente
+              <input className="est-campo" value={pedido.cliente} onChange={e => setPedido({ ...pedido, cliente: e.target.value })} placeholder="Nome do cliente" />
+            </label>
+            <CamposProduto valor={pedido} onChange={m => setPedido(p => ({ ...p, ...m }))} tipos={TIPOS} />
+            <label className="est-rotulo">Quantidade
+              <input className="est-campo" inputMode="numeric" value={pedido.qtd} onChange={e => setPedido({ ...pedido, qtd: e.target.value.replace(/\D/g, '') })} />
+            </label>
+            {erro && <p className="est-aviso">{erro}</p>}
+            <button type="submit" className="est-btn est-btn-cheio"><Plus size={18} /> Anotar pedido</button>
+          </form>
+
+          {compras.length > 0 && (
+            <div className="est-card">
+              <p className="est-titulo" style={{ marginTop: 0 }}>Para buscar</p>
+              {compras.map(c => <p key={c.produto} className="est-compra"><b>{c.qtd}×</b> {c.produto}</p>)}
+            </div>
+          )}
+
+          {abertos.length === 0 && <p className="est-vazio">Nenhum pedido em aberto.</p>}
+          {abertos.map(p => {
+            const prod = acharPorNome(p.produto);
+            const tem = prod ? Math.max(saldo[prod.id] || 0, 0) : 0;
+            return (
+              <div key={p.id} className="est-card">
+                <div className="est-linha">
+                  <span className="min-w-0">
+                    <span className="est-nome">{p.qtd}× {p.produto}</span>
+                    <span className="est-sub">{p.cliente} · {dia(p.data)}</span>
+                  </span>
+                  <span className={`est-qtd ${tem ? '' : 'acabando'}`}>{tem ? `tem ${tem}` : 'buscar'}</span>
+                  <button className="est-icone" onClick={() => apagarPedido(p)} aria-label={`Apagar pedido de ${p.cliente}`}><Trash2 size={15} /></button>
+                </div>
+                {tem
+                  ? <button className="est-btn est-btn-cheio mt-2" onClick={() => venderPedido(p)}>Vender para {p.cliente}</button>
+                  : <button className="est-btn w-full mt-2" onClick={() => chegou(p)}>Comprei, entrou no estoque</button>}
+              </div>
             );
           })}
         </>

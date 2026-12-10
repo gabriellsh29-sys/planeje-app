@@ -77,6 +77,25 @@ describe('estoque', () => {
     expect(texto()).toContain('*Falta pagar,* R$ 80,00\nParcela 2 de 2: R$ 80,00');
   });
 
+  it('pedidos: soma o que buscar, entra no estoque quando chega', () => {
+    const p = E.pedir({ cliente: 'Pedro', tipo: 'Película', variacao: 'Fosca', modelo: 'iPhone 15', qtd: 1 });
+    E.pedir({ cliente: 'Samara', tipo: 'pelicula', variacao: 'fosca', modelo: 'iphone 15', qtd: 2 });
+    expect(E.paraBuscar(E.ler(E.K_PEDIDOS))).toEqual([{ produto: 'Película Fosca iPhone 15', qtd: 3 }]);
+    const id = E.chegouPedido(p);
+    expect(saldo(id)).toBe(1);
+    expect(E.paraBuscar(E.ler(E.K_PEDIDOS))[0].qtd).toBe(2);
+    E.chegouPedido(E.ler(E.K_PEDIDOS)[1]);
+    expect(E.ler(E.K_PRODUTOS)).toHaveLength(1);
+    expect(saldo(id)).toBe(3);
+  });
+
+  it('acabamento diferente é produto diferente', () => {
+    const vidro = E.cadastrar({ tipo: 'Película', variacao: 'Vidro', modelo: 'iPhone 15', qtd: 2 });
+    const fosca = E.cadastrar({ tipo: 'Película', variacao: 'Fosca', modelo: 'iPhone 15', qtd: 1 });
+    expect(fosca.somou).toBe(false);
+    expect([saldo(vidro.id), saldo(fosca.id)]).toEqual([2, 1]);
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);
