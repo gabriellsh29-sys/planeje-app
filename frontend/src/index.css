@@ -364,8 +364,8 @@ html.tema-trans, html.tema-trans body, html.tema-trans * { transition: backgroun
 :root { --est-card:#1b2740; --est-borda:rgba(255,255,255,.12); --est-texto:#f8fafc; --est-sub:rgba(255,255,255,.68); --est-campo:rgba(255,255,255,.07); --est-folha:#162033; --est-verde:#4ade80; --est-ambar:#fbbf24; --est-rosa:#fb7185; }
 html[data-tema="claro"] { --est-card:#ffffff; --est-borda:rgba(15,23,42,.12); --est-texto:#0f172a; --est-sub:#64748b; --est-campo:#ffffff; --est-folha:#ffffff; --est-verde:#15803d; --est-ambar:#b45309; --est-rosa:#e11d48; }
 .est { display:flex; flex-direction:column; gap:10px; padding:12px 16px 96px; max-width:720px; margin:0 auto; width:100%; color:var(--est-texto); }
-.est-abas { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:14px; background:var(--est-card); border:1px solid var(--est-borda); }
-.est-abas button { min-height:40px; border-radius:10px; font-size:.875rem; font-weight:600; color:var(--est-sub); display:flex; align-items:center; justify-content:center; gap:6px; }
+.est-abas { display:grid; grid-template-columns:repeat(4,minmax(0,auto)); gap:4px; padding:4px; border-radius:14px; background:var(--est-card); border:1px solid var(--est-borda); }
+.est-abas button { min-height:40px; padding:0 4px; white-space:nowrap; border-radius:10px; font-size:.8125rem; font-weight:600; color:var(--est-sub); display:flex; align-items:center; justify-content:center; gap:6px; }
 .est-abas button.ativo { background:#16a34a; color:#fff; }
 .est-bola { min-width:18px; height:18px; border-radius:9px; background:#fbbf24; color:#0f172a; font-size:.7rem; display:inline-flex; align-items:center; justify-content:center; padding:0 4px; }
 .est-card { display:block; width:100%; text-align:left; background:var(--est-card); border:1px solid var(--est-borda); border-radius:16px; padding:12px 14px; }
@@ -412,6 +412,7 @@ html .est-preco .est-campo, html[data-tema="claro"][data-tema="claro"] .est-prec
 .est-numero b.atencao { color:var(--est-ambar); }
 .est-venda { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.82rem; color:var(--est-sub); border-top:1px solid var(--est-borda); margin-top:6px; padding-top:4px; }
 .est-aviso { font-size:.8rem; color:var(--est-ambar); }
+.est-compra { font-size:.9rem; padding:3px 0; }
 .est-parcelas { display:flex; gap:8px; }
 .est-parcelas label { flex:1; min-width:0; font-size:.72rem; color:var(--est-sub); }
 html .est-parcelas .est-campo, html[data-tema="claro"][data-tema="claro"] .est-parcelas .est-campo { margin-top:2px; padding:8px; }
