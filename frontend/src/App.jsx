@@ -13,6 +13,7 @@ import { useTransactions } from './hooks/useTransactions';
 import TemaToggle from './components/TemaToggle';
 import DesfazerToast from './components/DesfazerToast';
 import { registrarDesfazer } from './lib/desfazer';
+import { ehDono } from './lib/dono';
 
 // Code splitting: cada página vira um chunk carregado sob demanda, reduzindo
 // drasticamente o bundle inicial (recharts, etc. saem do carregamento inicial).
@@ -24,6 +25,7 @@ const Anotacoes     = lazy(() => import('./pages/Anotacoes'));
 const Planejamento  = lazy(() => import('./pages/Planejamento'));
 const CartaoCredito = lazy(() => import('./pages/CartaoCredito'));
 const Perfil        = lazy(() => import('./pages/Perfil'));
+const Estoque       = lazy(() => import('./pages/Estoque'));
 
 const PageFallback = () => (
   <div className="flex-1 flex items-center justify-center py-20">
@@ -71,6 +73,7 @@ const PAGE_TITLES = {
   planejamento: 'Planejamento',
   graficos: 'Gráficos',
   anotacoes: 'Anotações',
+  estoque: 'Estoque',
   perfil: 'Perfil',
 };
 
@@ -128,7 +131,8 @@ function EyeToggle({ className = '' }) {
 }
 
 function Dashboard() {
-  const { logout } = useAuth();
+  const { logout, user, perfil } = useAuth();
+  const dono = ehDono(user);
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year,  setYear]  = useState(now.getFullYear());
@@ -172,6 +176,9 @@ function Dashboard() {
   }, [logout]);
 
   const showFab = page === 'resumo';
+  const noMesAtual = month === new Date().getMonth() + 1 && year === new Date().getFullYear();
+  // Estoque é só da conta do dono: se outra conta entrar no mesmo aparelho, volta ao Resumo.
+  useEffect(() => { if (page === 'estoque' && !dono) setPage('resumo'); }, [page, dono]);
 
   return (
     <div className="flex min-h-screen" style={{ background: '#0f172a' }}>
@@ -184,15 +191,24 @@ function Dashboard() {
         <div className="barra-topo md:hidden sticky top-0 z-20 flex flex-col flex-shrink-0"
           style={{ background: 'rgba(15,23,42,0.92)', backdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(34,197,94,0.12)', paddingTop: 'env(safe-area-inset-top)' }}>
           <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-text-1 font-bold text-base">{PAGE_TITLES[page]}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              {dono && (
+                <button onClick={goToPerfil} aria-label="Perfil" className={`avatar-topo ${page === 'perfil' ? 'ativo' : ''}`}>
+                  {perfil?.avatar_url
+                    ? <img src={perfil.avatar_url} alt="" />
+                    : <span>{(perfil?.nome || user?.email || '?').charAt(0).toUpperCase()}</span>}
+                </button>
+              )}
+              <span className="text-text-1 font-bold text-base truncate">{PAGE_TITLES[page]}</span>
+            </div>
             <div className="flex items-center gap-1.5">
               <EyeToggle />
               <TemaToggle />
-              <button onClick={goToToday}
-                className="text-[9px] font-semibold px-2 py-0.5 rounded-full transition-all"
+              {!(dono && noMesAtual) && <button onClick={goToToday}
+                className="text-[9px] font-semibold px-2 py-0.5 rounded-full transition-all whitespace-nowrap"
                 style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}>
                 Mês Atual
-              </button>
+              </button>}
               <button onClick={prevMonth}
                 className="w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-90"
                 style={{ background: 'rgba(255,255,255,0.07)', color: '#ffffff' }}>
@@ -218,6 +234,7 @@ function Dashboard() {
               {page === 'planejamento' && <Planejamento key={refreshKey} month={month} year={year} />}
               {page === 'graficos'     && <Graficos key={refreshKey} month={month} year={year} />}
               {page === 'anotacoes'    && <Anotacoes />}
+              {page === 'estoque' && dono && <Estoque month={month} year={year} />}
               {page === 'perfil'       && <Perfil />}
             </Suspense>
           </ChunkErrorBoundary>
