@@ -6,6 +6,7 @@ import { newId } from './ids';
 export const K_PRODUTOS = 'planeje_estoque_produtos';
 export const K_ENTRADAS = 'planeje_estoque_entradas';
 export const K_VENDAS = 'planeje_estoque_vendas';
+export const K_PAGAMENTOS = 'planeje_estoque_pagamentos';
 
 export function ler(chave) {
   try { const v = JSON.parse(localStorage.getItem(chave) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -69,9 +70,11 @@ export function editarProduto(id, { tipo, modelo, preco, custo, qtd }) {
 
 export function excluirProduto(id) { gravar(K_PRODUTOS, ler(K_PRODUTOS).filter(p => p.id !== id)); }
 
-export function vender({ cliente, itens, pago }) {
+// parcelas: valores combinados de cada parcela (1 a 3); nada é recebido na hora da venda "a receber".
+export function vender({ cliente, itens, pago, parcelas }) {
   const venda = {
     id: newId(), cliente: (cliente || '').trim(), data: hoje(), pago: !!pago, pagoEm: pago ? hoje() : null,
+    parcelas: !pago && parcelas?.length > 1 ? parcelas.slice(0, 3) : null,
     itens: itens.map(({ produtoId, nome, qtd, preco, custo }) => ({ produtoId, nome, qtd, preco, custo: custo || 0 })),
     updatedAt: agora(),
   };
@@ -79,32 +82,98 @@ export function vender({ cliente, itens, pago }) {
   return venda;
 }
 
-export function marcarPago(ids, pago) {
-  gravar(K_VENDAS, ler(K_VENDAS).map(v => ids.includes(v.id) ? { ...v, pago, pagoEm: pago ? hoje() : null, updatedAt: agora() } : v));
+const cent = (v) => Math.round(v * 100);
+
+// Divide o total em n parcelas. "fixos" são os valores digitados nas primeiras; a última fecha a conta.
+export function dividirParcelas(total, n, fixos = []) {
+  const partes = [];
+  let resto = cent(total);
+  for (let i = 0; i < n - 1; i++) {
+    const v = fixos[i] === undefined ? Math.floor(resto / (n - i)) : Math.min(Math.max(cent(fixos[i]), 0), resto);
+    partes.push(v / 100);
+    resto -= v;
+  }
+  partes.push(resto / 100);
+  return partes;
 }
 
-export function excluirVenda(id) { gravar(K_VENDAS, ler(K_VENDAS).filter(v => v.id !== id)); }
+// O que já entrou de uma venda. Vendas pagas na hora (ou antes das parcelas) não têm lançamento próprio.
+export function recebimentos(venda, pagamentos) {
+  if (venda.pago) return [{ id: venda.id, vendaId: venda.id, valor: totalVenda(venda), data: venda.pagoEm, direto: true }];
+  return pagamentos.filter(p => p.vendaId === venda.id);
+}
+
+export function falta(venda, pagamentos) {
+  const pago = recebimentos(venda, pagamentos).reduce((s, p) => s + cent(p.valor), 0);
+  return Math.max(cent(totalVenda(venda)) - pago, 0) / 100;
+}
+
+// Próxima parcela esperada: quanto o combinado até ela passa do que já entrou.
+export function proximaParcela(venda, pagamentos) {
+  const resta = falta(venda, pagamentos);
+  const plano = venda.parcelas;
+  const feitos = recebimentos(venda, pagamentos).length;
+  const n = plano?.length || 1;
+  const numero = Math.min(feitos + 1, n);
+  if (!plano || numero >= n) return { numero, de: n, valor: resta };
+  const pago = cent(totalVenda(venda)) - cent(resta);
+  const combinado = plano.slice(0, numero).reduce((s, v) => s + cent(v), 0);
+  const valor = Math.min(Math.max(combinado - pago, 0), cent(resta)) / 100;
+  return { numero, de: n, valor: valor || resta };
+}
+
+// Registra o que entrou. Nunca passa do que falta; várias vendas são quitadas da mais antiga para a nova.
+export function receber(ids, valor = Infinity) {
+  const pagamentos = ler(K_PAGAMENTOS);
+  let resto = valor === Infinity ? Infinity : cent(valor);
+  const novos = [];
+  const lote = newId();
+  ler(K_VENDAS).filter(v => ids.includes(v.id)).forEach(v => {
+    const quanto = Math.min(cent(falta(v, pagamentos)), resto);
+    if (quanto <= 0) return;
+    novos.push({ id: newId(), lote, vendaId: v.id, valor: quanto / 100, data: hoje(), updatedAt: agora() });
+    resto -= quanto;
+  });
+  if (novos.length) gravar(K_PAGAMENTOS, [...pagamentos, ...novos]);
+  return novos;
+}
+
+// "Não recebi": apaga o lançamento; se a venda tinha sido paga na hora, volta para a receber.
+export function estornar(recebimento) {
+  if (recebimento.direto) {
+    gravar(K_VENDAS, ler(K_VENDAS).map(v => v.id === recebimento.vendaId ? { ...v, pago: false, pagoEm: null, updatedAt: agora() } : v));
+  } else {
+    gravar(K_PAGAMENTOS, ler(K_PAGAMENTOS).filter(p => p.id !== recebimento.id));
+  }
+}
+
+export function excluirVenda(id) {
+  gravar(K_VENDAS, ler(K_VENDAS).filter(v => v.id !== id));
+  gravar(K_PAGAMENTOS, ler(K_PAGAMENTOS).filter(p => p.vendaId !== id));
+}
 
 // Contas em aberto, uma por cliente (nome igual = mesmo cliente).
-export function aReceberPorCliente(vendas) {
+export function aReceberPorCliente(vendas, pagamentos = []) {
   const m = new Map();
-  vendas.filter(v => !v.pago).forEach(v => {
+  vendas.forEach(v => {
+    const resta = falta(v, pagamentos);
+    if (resta <= 0) return;
     const k = chaveNome(v.cliente);
     if (!m.has(k)) m.set(k, { chave: k, cliente: v.cliente || 'Sem nome', total: 0, vendas: [] });
     const c = m.get(k);
-    c.vendas.push(v); c.total += totalVenda(v);
+    c.vendas.push(v); c.total = (cent(c.total) + cent(resta)) / 100;
   });
   return [...m.values()].sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR'));
 }
 
-export function resumoMes(vendas, mes, ano) {
+export function resumoMes(vendas, pagamentos, mes, ano) {
   const pref = `${ano}-${String(mes).padStart(2, '0')}`;
   const doMes = vendas.filter(v => v.data?.startsWith(pref));
   return {
     vendido: doMes.reduce((s, v) => s + totalVenda(v), 0),
     lucro: doMes.reduce((s, v) => s + totalVenda(v) - custoVenda(v), 0),
-    recebido: vendas.filter(v => v.pago && v.pagoEm?.startsWith(pref)).reduce((s, v) => s + totalVenda(v), 0),
-    aReceber: vendas.filter(v => !v.pago).reduce((s, v) => s + totalVenda(v), 0),
+    recebido: vendas.flatMap(v => recebimentos(v, pagamentos)).filter(p => p.data?.startsWith(pref)).reduce((s, p) => s + p.valor, 0),
+    aReceber: vendas.reduce((s, v) => s + falta(v, pagamentos), 0),
   };
 }
 

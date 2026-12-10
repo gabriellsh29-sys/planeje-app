@@ -113,6 +113,9 @@ export default function Estoque({ month, year }) {
   const [cliente, setCliente] = useState('');
   const [carrinho, setCarrinho] = useState({}); // produtoId -> { qtd, preco }
   const [erro, setErro] = useState('');
+  const [vezes, setVezes] = useState(1);          // parcelas da venda a receber
+  const [fixos, setFixos] = useState([]);         // valores digitados (a última fecha o total)
+  const [recebendo, setRecebendo] = useState(null); // { id, valor }
 
   const recarregar = () => setVer(v => v + 1);
   useEffect(() => {
@@ -120,24 +123,26 @@ export default function Estoque({ month, year }) {
     return () => window.removeEventListener('planeje-sync', recarregar);
   }, []);
 
-  const { produtos, vendas, saldo } = useMemo(() => {
+  const { produtos, vendas, pagamentos, saldo } = useMemo(() => {
     const produtos = E.ler(E.K_PRODUTOS).sort((a, b) => E.nomeProduto(a).localeCompare(E.nomeProduto(b), 'pt-BR'));
     const vendas = E.ler(E.K_VENDAS);
-    return { produtos, vendas, saldo: E.saldoPorProduto(E.ler(E.K_ENTRADAS), vendas) };
+    return { produtos, vendas, pagamentos: E.ler(E.K_PAGAMENTOS), saldo: E.saldoPorProduto(E.ler(E.K_ENTRADAS), vendas) };
   }, [ver]);
 
   const k = E.chaveNome(busca);
   const filtrados = produtos.filter(p => !k || E.chaveNome(E.nomeProduto(p)).includes(k));
   const unidades = produtos.reduce((s, p) => s + Math.max(saldo[p.id] || 0, 0), 0);
-  const resumo = E.resumoMes(vendas, month, year);
-  const contas = E.aReceberPorCliente(vendas);
+  const resumo = E.resumoMes(vendas, pagamentos, month, year);
+  const contas = E.aReceberPorCliente(vendas, pagamentos);
   const clientes = [...new Map(vendas.filter(v => v.cliente).map(v => [E.chaveNome(v.cliente), v.cliente])).values()].reverse();
-  const pagasNoMes = vendas.filter(v => v.pago && v.pagoEm?.startsWith(`${year}-${String(month).padStart(2, '0')}`)).reverse();
+  const pagasNoMes = vendas.flatMap(v => E.recebimentos(v, pagamentos).map(p => ({ ...p, venda: v })))
+    .filter(p => p.data?.startsWith(`${year}-${String(month).padStart(2, '0')}`)).reverse();
 
   const itens = produtos.filter(p => carrinho[p.id]?.qtd).map(p => ({
     produtoId: p.id, nome: E.nomeProduto(p), qtd: carrinho[p.id].qtd, preco: carrinho[p.id].preco, custo: p.custo,
   }));
   const total = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const parcelas = E.dividirParcelas(total, vezes, fixos);
 
   const mexer = (p, d) => setCarrinho(c => {
     const qtd = Math.min(Math.max((c[p.id]?.qtd || 0) + d, 0), Math.max(saldo[p.id] || 0, 0));
@@ -147,23 +152,32 @@ export default function Estoque({ month, year }) {
   const finalizar = (pago) => {
     if (!itens.length) return;
     if (!pago && !cliente.trim()) { setErro('Escreva o nome do cliente para deixar a receber.'); return; }
-    const venda = E.vender({ cliente, itens, pago });
-    registrarDesfazer(pago ? 'Venda paga registrada' : 'Venda a receber registrada', [{ chave: E.K_VENDAS, id: venda.id, antes: null }]);
-    setCarrinho({}); setCliente(''); setErro(''); setBusca(''); recarregar();
+    const venda = E.vender({ cliente, itens, pago, parcelas: pago ? null : parcelas });
+    registrarDesfazer(pago ? 'Venda à vista registrada' : 'Venda a receber registrada', [{ chave: E.K_VENDAS, id: venda.id, antes: null }]);
+    setCarrinho({}); setCliente(''); setErro(''); setBusca(''); setVezes(1); setFixos([]); recarregar();
     setAba('receber');
   };
 
-  const receber = (lista, pago, mensagem) => {
-    const antes = lista.map(v => ({ chave: E.K_VENDAS, id: v.id, antes: lerItem(E.K_VENDAS, v.id) }));
-    E.marcarPago(lista.map(v => v.id), pago);
-    registrarDesfazer(mensagem, antes);
+  const receber = (lista, valor, mensagem) => {
+    const novos = E.receber(lista.map(v => v.id), valor);
+    if (!novos.length) return;
+    registrarDesfazer(mensagem, novos.map(p => ({ chave: E.K_PAGAMENTOS, id: p.id, antes: null })));
+    setRecebendo(null); recarregar();
+  };
+
+  const naoRecebi = (p) => {
+    const chave = p.direto ? E.K_VENDAS : E.K_PAGAMENTOS;
+    const antes = lerItem(chave, p.id);
+    E.estornar(p);
+    registrarDesfazer('Voltou para a receber', [{ chave, id: p.id, antes }]);
     recarregar();
   };
 
   const desfazerVenda = (v) => {
-    const antes = lerItem(E.K_VENDAS, v.id);
+    const antes = [{ chave: E.K_VENDAS, id: v.id, antes: lerItem(E.K_VENDAS, v.id) },
+      ...pagamentos.filter(p => p.vendaId === v.id).map(p => ({ chave: E.K_PAGAMENTOS, id: p.id, antes: lerItem(E.K_PAGAMENTOS, p.id) }))];
     E.excluirVenda(v.id);
-    registrarDesfazer('Venda apagada, itens voltaram ao estoque', [{ chave: E.K_VENDAS, id: v.id, antes }]);
+    registrarDesfazer('Venda apagada, itens voltaram ao estoque', antes);
     recarregar();
   };
 
@@ -248,10 +262,23 @@ export default function Estoque({ month, year }) {
                 <span className="est-sub">{itens.reduce((s, i) => s + i.qtd, 0)} itens</span>
                 <b className="est-total hv">{fmt(total)}</b>
               </div>
+              <div className="est-chips" role="group" aria-label="Parcelas">
+                {[1, 2, 3].map(n => <button key={n} className={`est-chip flex-1 ${vezes === n ? 'ativo' : ''}`} onClick={() => { setVezes(n); setFixos([]); }}>{n === 1 ? '1 parcela' : `${n} parcelas`}</button>)}
+              </div>
+              {vezes > 1 && (
+                <div className="est-parcelas">
+                  {parcelas.map((v, i) => (
+                    <label key={i}>{i + 1}ª
+                      <Dinheiro valor={v} readOnly={i === vezes - 1} aria-label={`Parcela ${i + 1}`}
+                        onChange={n => setFixos(f => { const c = parcelas.slice(0, i); c[i] = n; return c; })} />
+                    </label>
+                  ))}
+                </div>
+              )}
               {erro && <p className="est-aviso">{erro}</p>}
               <div className="grid grid-cols-2 gap-2">
-                <button className="est-btn" onClick={() => finalizar(true)}>Já pagou</button>
-                <button className="est-btn est-btn-cheio" onClick={() => finalizar(false)}>A receber</button>
+                <button className="est-btn" onClick={() => finalizar(true)}>À vista (pagou)</button>
+                <button className="est-btn est-btn-cheio" onClick={() => finalizar(false)}>{vezes > 1 ? `A receber em ${vezes}x` : 'A receber'}</button>
               </div>
             </div>
           )}
@@ -273,24 +300,51 @@ export default function Estoque({ month, year }) {
                 <span className="est-nome">{c.cliente}</span>
                 <b className="est-total hv">{fmt(c.total)}</b>
               </div>
-              {c.vendas.map(v => (
-                <div key={v.id} className="est-venda">
-                  <span className="min-w-0">{dia(v.data)} · {v.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
-                  <button className="est-icone" onClick={() => desfazerVenda(v)} aria-label="Apagar venda"><Trash2 size={15} /></button>
-                </div>
-              ))}
-              <button className="est-btn est-btn-cheio mt-2" onClick={() => receber(c.vendas, true, `Recebido de ${c.cliente}`)}>Recebi</button>
+              {c.vendas.map(v => {
+                const resta = E.falta(v, pagamentos);
+                const prox = E.proximaParcela(v, pagamentos);
+                const entrou = E.recebimentos(v, pagamentos);
+                const aberto = recebendo?.id === v.id;
+                return (
+                  <div key={v.id} className="est-venda-bloco">
+                    <div className="est-venda">
+                      <span className="min-w-0">{dia(v.data)} · {v.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
+                      <button className="est-icone" onClick={() => desfazerVenda(v)} aria-label="Apagar venda"><Trash2 size={15} /></button>
+                    </div>
+                    <p className="est-sub hv">
+                      Total {fmt(E.totalVenda(v))}{entrou.length ? ` · já entrou ${fmt(E.totalVenda(v) - resta)}` : ''} · falta {fmt(resta)}
+                      {v.parcelas ? ` · combinado ${v.parcelas.map(fmt).join(' + ')}` : ''}
+                    </p>
+                    {aberto ? (
+                      <div className="est-recebendo">
+                        <label className="est-rotulo">Quanto entrou?
+                          <Dinheiro valor={recebendo.valor} autoFocus onChange={n => setRecebendo({ id: v.id, valor: Math.min(n, resta) })} />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button className="est-btn" onClick={() => setRecebendo(null)}>Cancelar</button>
+                          <button className="est-btn est-btn-cheio" disabled={!recebendo.valor} onClick={() => receber([v], recebendo.valor, `Recebido de ${c.cliente}`)}>Confirmar</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button className="est-btn est-btn-cheio mt-2" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>
+                        Recebi {prox.de > 1 ? `parcela ${prox.numero} de ${prox.de}` : ''}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {c.vendas.length > 1 && <button className="est-btn w-full mt-2" onClick={() => receber(c.vendas, Infinity, `${c.cliente} quitou tudo`)}>Quitou tudo</button>}
             </div>
           ))}
           {pagasNoMes.length > 0 && <p className="est-titulo">Recebidos em {MESES[month - 1]}</p>}
-          {pagasNoMes.map(v => (
-            <div key={v.id} className="est-card est-linha">
+          {pagasNoMes.map(p => (
+            <div key={p.id} className="est-card est-linha">
               <span className="min-w-0">
-                <span className="est-nome">{v.cliente || 'Sem nome'}</span>
-                <span className="est-sub">{dia(v.pagoEm)} · {v.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
+                <span className="est-nome">{p.venda.cliente || 'Sem nome'}</span>
+                <span className="est-sub">{dia(p.data)} · {p.venda.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
               </span>
-              <b className="hv">{fmt(E.totalVenda(v))}</b>
-              <button className="est-link" onClick={() => receber([v], false, 'Voltou para a receber')}>não recebi</button>
+              <b className="hv">{fmt(p.valor)}</b>
+              <button className="est-link" onClick={() => naoRecebi(p)}>não recebi</button>
             </div>
           ))}
         </>
