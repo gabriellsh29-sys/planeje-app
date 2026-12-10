@@ -166,6 +166,38 @@ export function aReceberPorCliente(vendas, pagamentos = []) {
   return [...m.values()].sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR'));
 }
 
+const reais = (v) => `R$ ${(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// Mensagem de cobrança para o WhatsApp (a chave Pix o dono manda pelo próprio WhatsApp).
+// conta: um item de aReceberPorCliente.
+export function textoCobranca(conta, pagamentos) {
+  const itens = new Map(); // mesmo produto em vendas diferentes vira uma linha
+  conta.vendas.forEach(v => v.itens.forEach(i => {
+    const atual = itens.get(i.nome) || { qtd: 0, valor: 0 };
+    itens.set(i.nome, { qtd: atual.qtd + i.qtd, valor: atual.valor + i.qtd * i.preco });
+  }));
+  const total = conta.vendas.reduce((s, v) => s + totalVenda(v), 0);
+  const pago = total - conta.total;
+  const linhas = [
+    'Olá, tudo bem? 😊',
+    'Seguem os produtos adquiridos com a *GR Eletrônicos*:',
+    '*Itens:*',
+    '',
+    ...[...itens].map(([nome, i]) => `• ${i.qtd} ${nome} ${reais(i.valor)}`),
+    '',
+  ];
+  if (cent(pago) > 0) linhas.push(`Total: ${reais(total)}`, `Já pago: ${reais(pago)}`, `*Falta pagar,* ${reais(conta.total)}`);
+  else linhas.push(`*Total a pagar,* ${reais(conta.total)}`);
+  const v = conta.vendas.length === 1 ? conta.vendas[0] : null;
+  if (v?.parcelas) {
+    const prox = proximaParcela(v, pagamentos);
+    if (cent(pago) > 0) linhas.push(`Parcela ${prox.numero} de ${prox.de}: ${reais(prox.valor)}`);
+    else linhas.push(`Em ${v.parcelas.length} parcelas: ${v.parcelas.map(reais).join(' + ')}`);
+  }
+  linhas.push('', 'Assim que realizar o pagamento, por favor me envie o comprovante. Obrigado! 🙏', '', '*Chave PIX:*');
+  return linhas.join('\n');
+}
+
 export function resumoMes(vendas, pagamentos, mes, ano) {
   const pref = `${ano}-${String(mes).padStart(2, '0')}`;
   const doMes = vendas.filter(v => v.data?.startsWith(pref));

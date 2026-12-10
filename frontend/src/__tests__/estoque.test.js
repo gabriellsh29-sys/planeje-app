@@ -65,6 +65,18 @@ describe('estoque', () => {
     ]);
   });
 
+  it('texto de cobrança com itens, total e parcelas', () => {
+    const itens = [{ produtoId: 'a', nome: 'Película', qtd: 1, preco: 20 }, { produtoId: 'b', nome: 'Chapinha', qtd: 1, preco: 180 }];
+    const v = E.vender({ cliente: 'Ana', parcelas: [120, 80], itens });
+    const texto = () => E.textoCobranca(E.aReceberPorCliente([v], E.ler(E.K_PAGAMENTOS))[0], E.ler(E.K_PAGAMENTOS));
+    expect(texto()).toContain('• 1 Película R$ 20,00\n• 1 Chapinha R$ 180,00');
+    expect(texto()).toContain('*Total a pagar,* R$ 200,00\nEm 2 parcelas: R$ 120,00 + R$ 80,00');
+    expect(texto().endsWith('*Chave PIX:*')).toBe(true);
+    localStorage.setItem(E.K_VENDAS, JSON.stringify([v]));
+    E.receber([v.id], 120);
+    expect(texto()).toContain('*Falta pagar,* R$ 80,00\nParcela 2 de 2: R$ 80,00');
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Plus, Minus, Pencil, Trash2, X, PackagePlus, ClipboardPaste } from 'lucide-react';
+import { Search, Plus, Minus, Pencil, Trash2, X, PackagePlus, ClipboardPaste, Copy, Check, MessageCircle } from 'lucide-react';
 import * as E from '../lib/estoque';
 import { lerItem, registrarDesfazer } from '../lib/desfazer';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
@@ -116,6 +116,7 @@ export default function Estoque({ month, year }) {
   const [vezes, setVezes] = useState(1);          // parcelas da venda a receber
   const [fixos, setFixos] = useState([]);         // valores digitados (a última fecha o total)
   const [recebendo, setRecebendo] = useState(null); // { id, valor }
+  const [copiado, setCopiado] = useState('');       // cliente cuja cobrança acabou de ser copiada
 
   const recarregar = () => setVer(v => v + 1);
   useEffect(() => {
@@ -179,6 +180,14 @@ export default function Estoque({ month, year }) {
     E.excluirVenda(v.id);
     registrarDesfazer('Venda apagada, itens voltaram ao estoque', antes);
     recarregar();
+  };
+
+  const copiar = async (c) => {
+    try {
+      await navigator.clipboard.writeText(E.textoCobranca(c, pagamentos));
+      setCopiado(c.chave);
+      setTimeout(() => setCopiado(x => (x === c.chave ? '' : x)), 2500);
+    } catch { setCopiado('erro:' + c.chave); }
   };
 
   const salvarProduto = (dados) => {
@@ -300,6 +309,15 @@ export default function Estoque({ month, year }) {
                 <span className="est-nome">{c.cliente}</span>
                 <b className="est-total hv">{fmt(c.total)}</b>
               </div>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <button className="est-btn" onClick={() => copiar(c)}>
+                  {copiado === c.chave ? <><Check size={17} /> Copiado</> : <><Copy size={17} /> Copiar cobrança</>}
+                </button>
+                <a className="est-btn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(E.textoCobranca(c, pagamentos))}`}>
+                  <MessageCircle size={17} /> WhatsApp
+                </a>
+              </div>
+              {copiado === 'erro:' + c.chave && <p className="est-aviso">Não consegui copiar. Use o botão WhatsApp.</p>}
               {c.vendas.map(v => {
                 const resta = E.falta(v, pagamentos);
                 const prox = E.proximaParcela(v, pagamentos);
