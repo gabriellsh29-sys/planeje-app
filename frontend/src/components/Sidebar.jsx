@@ -1,6 +1,8 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import TemaToggle from './TemaToggle';
+import { Package } from 'lucide-react';
+import { ehDono } from '../lib/dono';
 
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -15,6 +17,11 @@ const NAV = [
 
 export default function Sidebar({ page, setPage, month, year, onPrev, onNext, onToday }) {
   const { user, logout, perfil } = useAuth();
+  // Conta do dono: Estoque entra no menu; no celular o Perfil vai para a foto no topo.
+  const dono = ehDono(user);
+  const estoque = { id: 'estoque', label: 'Estoque', icon: () => <Package className="w-full h-full" strokeWidth={2} /> };
+  const navDesktop = dono ? [...NAV.slice(0, -1), estoque, NAV[NAV.length - 1]] : NAV;
+  const navMobile = dono ? [...NAV.slice(0, -1), estoque] : NAV;
 
   return (
     <>
@@ -77,7 +84,7 @@ export default function Sidebar({ page, setPage, month, year, onPrev, onNext, on
 
         {/* Nav */}
         <nav className="flex-1 px-3 space-y-0.5">
-          {NAV.map(({ id, label, icon: Icon }) => {
+          {navDesktop.map(({ id, label, icon: Icon }) => {
             const active = page === id;
             return (
               <button key={id} onClick={() => setPage(id)}
@@ -119,7 +126,7 @@ export default function Sidebar({ page, setPage, month, year, onPrev, onNext, on
       {/* ─── Mobile bottom bar ─── */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex"
         style={{ background: 'rgba(15,23,42,0.96)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(34,197,94,0.12)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {NAV.map(({ id, label, icon: Icon }) => {
+        {navMobile.map(({ id, label, icon: Icon }) => {
           const active = page === id;
           return (
             <button key={id} onClick={() => setPage(id)}

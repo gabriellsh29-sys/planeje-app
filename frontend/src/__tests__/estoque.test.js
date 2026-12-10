@@ -1,0 +1,53 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as E from '../lib/estoque';
+import { ehDono } from '../lib/dono';
+
+const saldo = (id) => E.saldoPorProduto(E.ler(E.K_ENTRADAS), E.ler(E.K_VENDAS))[id];
+
+beforeEach(() => {
+  const m = new Map();
+  vi.stubGlobal('localStorage', { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) });
+});
+
+describe('estoque', () => {
+  it('cadastrar o mesmo produto de novo soma, ignorando maiúscula, acento e espaço', () => {
+    const a = E.cadastrar({ tipo: 'Película', modelo: 'iPhone XR', qtd: 3, preco: 20, custo: 5 });
+    const b = E.cadastrar({ tipo: 'pelicula', modelo: 'IPHONE-XR', qtd: 2 });
+    expect(b).toEqual({ id: a.id, somou: true });
+    expect(E.ler(E.K_PRODUTOS)).toHaveLength(1);
+    expect(E.ler(E.K_PRODUTOS)[0].preco).toBe(20);
+    expect(saldo(a.id)).toBe(5);
+  });
+
+  it('venda baixa o estoque, agrupa por cliente e receber / excluir funcionam', () => {
+    const { id } = E.cadastrar({ tipo: 'Cabo', modelo: 'USB-C', qtd: 5, preco: 15, custo: 6 });
+    const item = { produtoId: id, nome: 'Cabo USB-C', qtd: 2, preco: 15, custo: 6 };
+    const v1 = E.vender({ cliente: 'Tatiana', itens: [item], pago: false });
+    E.vender({ cliente: 'tatiana ', itens: [{ ...item, qtd: 1 }], pago: false });
+    expect(saldo(id)).toBe(2);
+    const contas = E.aReceberPorCliente(E.ler(E.K_VENDAS));
+    expect(contas).toHaveLength(1);
+    expect(contas[0].total).toBe(45);
+
+    const [ano, mes] = E.hoje().split('-').map(Number);
+    expect(E.resumoMes(E.ler(E.K_VENDAS), mes, ano)).toEqual({ vendido: 45, lucro: 27, recebido: 0, aReceber: 45 });
+    E.marcarPago(contas[0].vendas.map(v => v.id), true);
+    expect(E.resumoMes(E.ler(E.K_VENDAS), mes, ano).recebido).toBe(45);
+    E.excluirVenda(v1.id);
+    expect(saldo(id)).toBe(4);
+  });
+
+  it('editar a quantidade lança a diferença e a lista colada é entendida', () => {
+    const { id } = E.cadastrar({ tipo: 'Capinha', modelo: 'A15', qtd: 4 });
+    E.editarProduto(id, { tipo: 'Capinha', modelo: 'A15', preco: 25, custo: 8, qtd: 1 });
+    expect(saldo(id)).toBe(1);
+    expect(E.lerLinhas('3 USB - C\n\n2x suporte moto\nfone')).toEqual([
+      { qtd: 3, nome: 'USB - C' }, { qtd: 2, nome: 'suporte moto' }, { qtd: 1, nome: 'fone' },
+    ]);
+  });
+
+  it('só o dono vê o estoque', () => {
+    expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
+    expect(ehDono(null)).toBe(false);
+  });
+});

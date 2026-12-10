@@ -16,6 +16,9 @@ export const DATA_KEYS = [
   'planeje_grupos',
   'planeje_etiquetas',
   'planeje_categorias_orcamento',
+  'planeje_estoque_produtos',
+  'planeje_estoque_entradas',
+  'planeje_estoque_vendas',
 ];
 
 const pad = (n) => String(n).padStart(2, '0');
