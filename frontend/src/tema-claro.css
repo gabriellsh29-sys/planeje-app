@@ -222,3 +222,7 @@ html[data-tema="claro"][data-tema="claro"][data-tema="claro"] .sd-remover:hover,
 html[data-tema="claro"][data-tema="claro"][data-tema="claro"] .sd-vazio { color: #64748b !important; }
 html[data-tema="claro"][data-tema="claro"][data-tema="claro"] .sd-confirma { color: #0f172a; border-bottom: 1px solid rgba(15,23,42,.06) !important; }
 html[data-tema="claro"][data-tema="claro"][data-tema="claro"] .sd-btn-cancelar { color: #334155; border-color: rgba(15,23,42,.18); }
+
+/* ── Anotações: janelas, menus e editor de nota no clean ── */
+html[data-tema="claro"][data-tema="claro"][data-tema="claro"] .an-painel { background: #ffffff !important; border-color: rgba(15,23,42,.1) !important; }
+html[data-tema="claro"][data-tema="claro"][data-tema="claro"] div.an-painel.rounded-xl, html[data-tema="claro"][data-tema="claro"][data-tema="claro"] div.an-painel.rounded-2xl { box-shadow: 0 16px 44px -12px rgba(15,23,42,.28), 0 2px 8px rgba(15,23,42,.08) !important; }

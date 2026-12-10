@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Sun, Moon, AlarmClock, Clock, Bell, Repeat, Star, Pencil, Settings } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { AppIcon, LIST_ICONS } from '../lib/icons';
 import { newId } from '../lib/ids';
+import { ligarArraste } from '../lib/arrastar';
 import { useLockBodyScroll } from '../lib/useLockBodyScroll';
 
 const TAREFAS_KEY = 'planeje_tarefas';
@@ -157,37 +158,93 @@ export default function Anotacoes() {
     });
   };
 
-  const handleRowDrop = (e, targetId, targetSecao) => {
-    e.preventDefault(); e.stopPropagation();
-    const dragId = e.dataTransfer.getData('text/plain');
-    if (dragId) moveTarefa(dragId, targetSecao, targetId);
-    setDraggingId(null); setDragOverId(null);
-  };
-
-  const handleContainerDrop = (e, secaoId) => {
-    e.preventDefault();
-    const dragId = e.dataTransfer.getData('text/plain');
-    if (dragId) moveTarefa(dragId, secaoId, null);
-    setDraggingId(null); setDragOverId(null);
-  };
-
   const openTarefaMenu = (e, id) => {
     e.preventDefault(); e.stopPropagation();
     setTarefaMenu({ id, top: e.clientY + 4, left: e.clientX });
   };
 
-  // Props comuns de drag & drop + menu de contexto para uma TarefaRow arrastável
+  // Props de arraste + menu de contexto para uma TarefaRow arrastável
   const dragRowProps = (t) => ({
-    draggable: true,
+    arrasta: 'tarefa',
     isDragging: draggingId === t.id,
     isDragOver: dragOverId === t.id && draggingId !== t.id,
-    onDragStart: (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); setDraggingId(t.id); },
-    onDragEnd: () => { setDraggingId(null); setDragOverId(null); },
-    onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; if (dragOverId !== t.id) setDragOverId(t.id); },
-    onDrop: (e) => handleRowDrop(e, t.id, t.secao || null),
     onContextMenu: (e) => openTarefaMenu(e, t.id),
     onRemove: removeTarefa,
   });
+
+  const moveSecao = (dragId, alvoId) => {
+    if (dragId === alvoId) return;
+    setGrupos(prev => prev.map(g => {
+      if (g.id !== grupoAtivo) return g;
+      const arr = [...(g.secoes || [])];
+      const de = arr.findIndex(x => x.id === dragId);
+      const para = arr.findIndex(x => x.id === alvoId);
+      if (de < 0 || para < 0) return g;
+      arr.splice(para, 0, arr.splice(de, 1)[0]);
+      return { ...g, secoes: arr, updatedAt: new Date().toISOString() };
+    }));
+  };
+
+  // O que está debaixo do dedo/ponteiro, conforme o que está sendo arrastado.
+  const alvoEm = (x, y, tipo) => {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    if (tipo === 'secao') {
+      const sec = el.closest('[data-secao-bloco]');
+      return sec ? { tipo: 'secao', id: sec.dataset.secaoBloco } : null;
+    }
+    const linha = el.closest('[data-arrasta="tarefa"]');
+    if (linha) {
+      const r = linha.getBoundingClientRect();
+      return { tipo: 'tarefa', id: linha.dataset.id, depois: y > r.top + r.height / 2 };
+    }
+    const zona = el.closest('[data-solta]');
+    return zona ? { tipo: 'zona', id: zona.dataset.solta } : null;
+  };
+
+  const arrasteRef = useRef(null);
+  const acoesArraste = useRef(null);
+  acoesArraste.current = {
+    aoIniciar: (el) => {
+      arrasteRef.current = { tipo: el.dataset.arrasta, id: el.dataset.id };
+      setTarefaMenu(null);
+      setDraggingId(el.dataset.id);
+    },
+    aoMover: (x, y) => {
+      const alvo = alvoEm(x, y, arrasteRef.current?.tipo);
+      setDragOverId(alvo ? alvo.id : null);
+    },
+    aoSoltar: (ponto) => {
+      const origem = arrasteRef.current;
+      arrasteRef.current = null;
+      setDraggingId(null); setDragOverId(null);
+      if (!origem || !ponto) return;
+      const alvo = alvoEm(ponto.x, ponto.y, origem.tipo);
+      if (!alvo) return;
+      if (origem.tipo === 'secao') { moveSecao(origem.id, alvo.id); return; }
+      // soltou numa seção fechada: abre para a tarefa não "sumir"
+      const secaoAlvo = alvo.tipo === 'zona' ? alvo.id : tarefas.find(t => t.id === alvo.id)?.secao;
+      if (secaoAlvo && secaoAlvo !== 'root') setSecoesOpen(p => ({ ...p, [secaoAlvo]: true }));
+      if (alvo.tipo === 'zona') { moveTarefa(origem.id, alvo.id === 'root' ? null : alvo.id, null); return; }
+      const destino = tarefas.find(t => t.id === alvo.id);
+      if (!destino || destino.id === origem.id) return;
+      const secao = destino.secao || null;
+      if (!alvo.depois) { moveTarefa(origem.id, secao, destino.id); return; }
+      const irmas = tarefas.filter(t => t.grupo === grupoAtivo && !t.concluido && (t.secao || null) === secao && t.id !== origem.id);
+      const prox = irmas[irmas.findIndex(t => t.id === destino.id) + 1];
+      moveTarefa(origem.id, secao, prox ? prox.id : null);
+    },
+  };
+
+  const desligarArraste = useRef(null);
+  const listaRef = useCallback((el) => {
+    desligarArraste.current?.();
+    desligarArraste.current = el ? ligarArraste(el, {
+      aoIniciar: (a) => acoesArraste.current.aoIniciar(a),
+      aoMover: (x, y) => acoesArraste.current.aoMover(x, y),
+      aoSoltar: (p) => acoesArraste.current.aoSoltar(p),
+    }) : null;
+  }, []);
 
   const desfazerConcluido = () => {
     if (!undo) return;
@@ -287,9 +344,10 @@ export default function Anotacoes() {
     const tasks      = daSecao(secao.id);
 
     return (
-      <div key={secao.id} className="mt-5">
+      <div key={secao.id} data-secao-bloco={secao.id}
+        className={`mt-5 rounded-lg ${draggingId === secao.id ? 'opacity-40' : ''} ${dragOverId === secao.id && draggingId !== secao.id ? 'ring-2 ring-accent/50' : ''}`}>
         {/* TickTick-style section header: NAME ─────── count [actions] */}
-        <div className="flex items-center gap-2 group/sec mb-1">
+        <div data-arrasta="secao" data-id={secao.id} data-solta={secao.id} className="arrastavel flex items-center gap-2 group/sec mb-1 py-1">
           <button onClick={() => setSecoesOpen(p => ({ ...p, [secao.id]: !p[secao.id] }))}
             className="flex-shrink-0 text-white/30 hover:text-white/60 transition">
             <svg viewBox="0 0 20 20" fill="currentColor"
@@ -326,7 +384,7 @@ export default function Anotacoes() {
         </div>
 
         {!collapsed && (
-          <div style={{ minHeight: 28 }} onDragOver={e => e.preventDefault()} onDrop={e => handleContainerDrop(e, secao.id)}>
+          <div style={{ minHeight: 28 }} data-solta={secao.id}>
             {addingIn === secao.id && <InlineAdd secaoId={secao.id} />}
             {tasks.map(t => (
               <TarefaRow key={t.id} tarefa={t} isSelected={tarefaDetalhe === t.id}
@@ -514,7 +572,7 @@ export default function Anotacoes() {
                   className="md:hidden text-text-3 hover:text-accent p-1 text-sm transition" aria-label="Configurações da lista"><Settings size={16} strokeWidth={2} aria-hidden="true" /></button>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-4 md:px-5 py-3">
+              <div ref={listaRef} className="flex-1 overflow-y-auto px-4 md:px-5 py-3">
                 {/* Add task root */}
                 {addingIn === 'root' ? (
                   <InlineAdd secaoId={null} />
@@ -525,12 +583,15 @@ export default function Anotacoes() {
                   </button>
                 )}
 
-                <div onDragOver={e => e.preventDefault()} onDrop={e => handleContainerDrop(e, null)}>
+                <div data-solta="root" style={{ minHeight: 12 }}>
                   {rootTasks.map(t => (
                     <TarefaRow key={t.id} tarefa={t} isSelected={tarefaDetalhe === t.id}
                       onToggle={toggleConcluido} onClick={() => setTarefaDetalhe(t.id === tarefaDetalhe ? null : t.id)}
                       {...dragRowProps(t)} />
                   ))}
+                </div>
+
+                {secoes.map((s, i) => renderSecao(s, i))}
 
                   {rootConcl.length > 0 && (
                     <div className="mt-1">
@@ -548,9 +609,6 @@ export default function Anotacoes() {
                       ))}
                     </div>
                   )}
-                </div>
-
-                {secoes.map((s, i) => renderSecao(s, i))}
 
                 {/* Add section */}
                 <div className="mt-5">
@@ -595,7 +653,7 @@ export default function Anotacoes() {
       {/* ── Section 3-dot menu (portal) ─────────────────────────── */}
       {secaoMenu && createPortal(
         <div onMouseDown={e => e.stopPropagation()}
-          style={{ position: 'fixed', top: secaoMenu.top, left: secaoMenu.left, zIndex: 9999, background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 180, overflow: 'hidden' }}>
+          className="an-painel" style={{ position: 'fixed', top: secaoMenu.top, left: secaoMenu.left, zIndex: 9999, background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 180, overflow: 'hidden' }}>
           {[
             { label: 'Renomear', action: () => { setEditSecaoId(secaoMenu.id); setEditSecaoNome(secaoMenu.nome); setSecaoMenu(null); } },
             { label: 'Inserir seção acima', action: () => { setSecaoMenu(null); setTimeout(() => { const n = window.prompt('Nome da seção:'); if (n?.trim()) insertSecaoAt(secaoMenu.index, n.trim()); }, 50); } },
@@ -615,7 +673,7 @@ export default function Anotacoes() {
       {/* ── Tarefa menu de contexto (portal) ─────────────────────── */}
       {tarefaMenu && createPortal(
         <div onMouseDown={e => e.stopPropagation()}
-          style={{ position: 'fixed', top: tarefaMenu.top, left: tarefaMenu.left, zIndex: 9999, background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 160, overflow: 'hidden' }}>
+          className="an-painel" style={{ position: 'fixed', top: tarefaMenu.top, left: tarefaMenu.left, zIndex: 9999, background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 160, overflow: 'hidden' }}>
           <button onClick={() => { removeTarefa(tarefaMenu.id); setTarefaMenu(null); }}
             className="w-full text-left px-4 py-2.5 text-sm transition hover:bg-white/5"
             style={{ color: '#fb7185', display: 'block' }}>
@@ -637,7 +695,7 @@ export default function Anotacoes() {
         <div className="modal-ov z-50"
           style={{ background: 'rgba(0,0,0,0.7)' }}
           onClick={() => setShowEtiqMgr(false)}>
-          <div className="rounded-2xl p-6 w-80 max-h-[80vh] flex flex-col"
+          <div className="an-painel rounded-2xl p-6 w-80 max-h-[80vh] flex flex-col"
             style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', boxShadow: '0 24px 64px rgba(0,0,0,0.6)' }}
             onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
@@ -677,7 +735,7 @@ export default function Anotacoes() {
 
       {/* ── Undo toast ───────────────────────────────────────────── */}
       {undo && (
-        <div className="fixed fab-safe-lg left-1/2 -translate-x-1/2 z-50"
+        <div className="an-painel fixed fab-safe-lg left-1/2 -translate-x-1/2 z-50"
           style={{ background: '#1e293b', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.5)', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, minWidth: 260 }}>
           <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-income flex-shrink-0">
             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
@@ -691,21 +749,18 @@ export default function Anotacoes() {
 }
 
 // ── TarefaRow ────────────────────────────────────────────────────
-function TarefaRow({ tarefa, isSelected, onToggle, onClick, onRemove, draggable, isDragOver, isDragging, onDragStart, onDragEnd, onDragOver, onDrop, onContextMenu }) {
+function TarefaRow({ tarefa, isSelected, onToggle, onClick, onRemove, arrasta, isDragOver, isDragging, onContextMenu }) {
   const fmtD = (d) => { if (!d) return null; const [y,m,day] = d.split('-'); return `${day}/${m}/${String(y).slice(2)}`; };
   const subs = tarefa.subtarefas || [];
   const subsDone = subs.filter(s => s.concluido).length;
   return (
-    <div className={`group flex items-center gap-2 py-2 px-1.5 rounded-lg cursor-pointer transition-all ${isSelected ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'} ${isDragging ? 'opacity-40' : ''}`}
+    <div className={`${arrasta ? 'arrastavel ' : ''}group flex items-center gap-2 py-2 px-1.5 rounded-lg cursor-pointer transition-all ${isSelected ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'} ${isDragging ? 'opacity-40' : ''}`}
       style={{
         borderBottom: '1px solid rgba(255,255,255,0.04)',
         borderTop: isDragOver ? '2px solid #4a9cf5' : '2px solid transparent',
       }}
-      draggable={draggable}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
+      data-arrasta={arrasta}
+      data-id={tarefa.id}
       onContextMenu={onContextMenu}>
       <button onClick={e => { e.stopPropagation(); onToggle(tarefa.id); }}
         className="flex-shrink-0 w-4 h-4 rounded border transition-all flex items-center justify-center"
@@ -844,7 +899,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
 
     return (
       <div ref={calRef} onMouseDown={e => e.stopPropagation()}
-        className="absolute left-0 top-7 z-50 rounded-2xl overflow-hidden"
+        className="an-painel absolute left-0 top-7 z-50 rounded-2xl overflow-hidden"
         style={{ background: '#1a2235', border: '1px solid rgba(255,255,255,0.12)', width: 270, boxShadow: '0 16px 48px rgba(0,0,0,0.7)', maxHeight: '80vh', overflowY: 'auto' }}>
 
         {/* Quick picks */}
@@ -967,7 +1022,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
   };
 
   return (
-    <div className="w-full md:w-80 lg:w-96 border-l flex flex-col overflow-hidden flex-shrink-0 relative"
+    <div className="an-painel w-full md:w-80 lg:w-96 border-l flex flex-col overflow-hidden flex-shrink-0 relative"
       style={{ borderColor: 'rgba(255,255,255,0.08)', background: '#080f1d' }}>
 
       {/* Minimal top bar: menu + close */}
@@ -980,7 +1035,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
             </svg>
           </button>
           {showMenu && (
-            <div className="absolute right-0 top-8 z-50 rounded-xl overflow-hidden"
+            <div className="an-painel absolute right-0 top-8 z-50 rounded-xl overflow-hidden"
               style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', minWidth: 150 }}
               onMouseDown={e => e.stopPropagation()}>
               <button onClick={() => { setShowMover(true); setShowMenu(false); }}
@@ -1085,7 +1140,7 @@ function TaskDetailPanel({ tarefa, onClose, onUpdate, onRemove, onToggle, grupos
       {/* Move to overlay */}
       {showMover && (
         <div className="absolute inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.65)' }}>
-          <div className="rounded-xl p-4 w-56" style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)' }}>
+          <div className="an-painel rounded-xl p-4 w-56" style={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)' }}>
             <p className="text-white/50 text-xs font-semibold uppercase tracking-wider mb-3">Mover para</p>
             {grupos.map(g => (
               <button key={g.id} onClick={() => { onMoveToGrupo(tarefa.id, g.id); setShowMover(false); }}
@@ -1115,7 +1170,7 @@ function ListModal({ modo, grupoInicial, onSave, onClose }) {
 
   return (
     <div className="modal-ov z-50" style={{ background: 'rgba(0,0,0,0.75)' }} onClick={onClose}>
-      <div className="rounded-2xl w-[360px] flex flex-col overflow-hidden"
+      <div className="an-painel rounded-2xl w-[360px] flex flex-col overflow-hidden"
         style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', boxShadow: '0 32px 80px rgba(0,0,0,0.7)' }}
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'rgba(34,197,94,0.12)' }}>
@@ -1131,7 +1186,7 @@ function ListModal({ modo, grupoInicial, onSave, onClose }) {
                 <AppIcon id={emoji} className="w-5 h-5" style={{ color: cor }} />
               </button>
               {showEmoji && (
-                <div className="absolute top-12 left-0 z-10 rounded-2xl overflow-hidden w-72"
+                <div className="an-painel absolute top-12 left-0 z-10 rounded-2xl overflow-hidden w-72"
                   style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', boxShadow: '0 16px 48px rgba(0,0,0,0.6)' }}>
                   <div className="flex border-b overflow-x-auto" style={{ borderColor: 'rgba(34,197,94,0.12)' }}>
                     {Object.keys(LIST_ICONS).map(cat => (
