@@ -309,10 +309,6 @@ export default function Resumo({ loading, month, year }) {
   }, [month, year, syncVer]);
 
   const saldoConta = saldoInicial - acumulado.expense + acumulado.income;
-  // Saldo previsto no fim do mês: saldo de hoje + receitas ainda não recebidas - contas ainda não pagas.
-  const pendingIncome = receitas.filter(t => !t.pago).reduce((s, t) => s + parseFloat(t.amount || 0), 0);
-  const temPendencias = pendingExpense > 0 || pendingIncome > 0;
-  const saldoPrevisto = saldoConta + pendingIncome - pendingExpense;
 
   const openEditSaldo = () => { setSaldoInput(saldoInicial > 0 ? saldoInicial.toFixed(2).replace('.', ',') : ''); setEditSaldo(true); };
   const saveSaldo = () => { const val = parseFloat(saldoInput.replace(',', '.')) || 0; setSaldo(val); setSaldoInicial(val); setEditSaldo(false); };
@@ -405,14 +401,8 @@ export default function Resumo({ loading, month, year }) {
               {fmt(saldoConta)}
             </p>
             <p className="hv mt-2 text-xs text-white">
-              {pagoExpense === 0 && pagoIncome === 0 ? 'Sem pagamentos ou recebimentos neste mês' : `Pago: ${fmt(pagoExpense)} · Recebido: ${fmt(pagoIncome)}`}
+              {pagoExpense === 0 && pagoIncome === 0 ? 'Atualizado agora' : `Pago: ${fmt(pagoExpense)} · Recebido: ${fmt(pagoIncome)}`}
             </p>
-            {temPendencias && (
-              <p className="hv mt-1 text-xs text-white" title="Saldo em conta + receitas a receber - contas a pagar neste mês">
-                Previsto no fim do mês:{' '}
-                <span className="font-semibold" style={{ color: saldoPrevisto >= 0 ? '#22c55e' : '#fb7185' }}>{fmt(saldoPrevisto)}</span>
-              </p>
-            )}
           </div>
           <button onClick={openEditSaldo}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl transition hover:opacity-80 self-start"
