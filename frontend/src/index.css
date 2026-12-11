@@ -403,7 +403,7 @@ html .est-busca .est-campo, html[data-tema="claro"][data-tema="claro"] .est-busc
 .est-preco { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:8px; font-size:.78rem; color:var(--est-sub); }
 html .est-preco .est-campo, html[data-tema="claro"][data-tema="claro"] .est-preco .est-campo { width:130px; margin-top:0; min-height:38px; }
 .est-rodape { position:sticky; bottom:8px; display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:18px; background:var(--est-folha); border:1px solid var(--est-borda); box-shadow:0 -8px 30px rgba(0,0,0,.18); }
-@media (max-width:767px) { .est-rodape { position:fixed; left:12px; right:12px; z-index:30; bottom:calc(62px + env(safe-area-inset-bottom)); } .est.com-rodape { padding-bottom:210px; } }
+@media (max-width:767px) { .est-rodape { position:fixed; left:12px; right:12px; z-index:30; bottom:calc(62px + env(safe-area-inset-bottom)); } .est.com-rodape { padding-bottom:400px; } .est-rodape { max-height:58vh; overflow-y:auto; } }
 .est-total { font-size:1.15rem; }
 .est-numero { padding:10px; }
 .est-numero span { display:block; font-size:.68rem; font-weight:700; text-transform:uppercase; color:var(--est-sub); }
@@ -413,6 +413,13 @@ html .est-preco .est-campo, html[data-tema="claro"][data-tema="claro"] .est-prec
 .est-venda { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.82rem; color:var(--est-sub); border-top:1px solid var(--est-borda); margin-top:6px; padding-top:4px; }
 .est-aviso { font-size:.8rem; color:var(--est-ambar); }
 .est-compra { font-size:.9rem; padding:3px 0; }
+.est-resumo { display:flex; flex-direction:column; gap:2px; max-height:24vh; overflow-y:auto; }
+.est-resumo-linha { display:flex; align-items:center; gap:8px; font-size:.84rem; color:var(--est-texto, inherit); }
+.est-resumo-linha > span:first-child { flex:1; font-weight:600; }
+.est-resumo-linha .est-icone { width:28px; height:28px; min-width:28px; min-height:28px; }
+.est-desconto { display:flex; gap:8px; }
+.est-desconto label { flex:1; min-width:0; font-size:.72rem; color:var(--est-sub); }
+html .est-desconto .est-campo, html[data-tema="claro"][data-tema="claro"] .est-desconto .est-campo { margin-top:2px; padding:8px; }
 .est-parcelas { display:flex; gap:8px; }
 .est-parcelas label { flex:1; min-width:0; font-size:.72rem; color:var(--est-sub); }
 html .est-parcelas .est-campo, html[data-tema="claro"][data-tema="claro"] .est-parcelas .est-campo { margin-top:2px; padding:8px; }

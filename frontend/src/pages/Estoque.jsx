@@ -68,15 +68,20 @@ function CamposProduto({ valor, onChange, tipos }) {
         <input className="est-campo" value={valor.variacao} onChange={e => onChange({ variacao: e.target.value })} placeholder="Vidro, fosca, privacidade..." />
       </label>
       {acabamentos.length > 0 && chips(acabamentos, 'variacao')}
-      <label className="est-rotulo">Modelo
-        <input className="est-campo" value={valor.modelo} onChange={e => onChange({ modelo: e.target.value })} placeholder="iPhone XR, USB-C..." />
-      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="est-rotulo">Marca
+          <input className="est-campo" value={valor.marca || ''} onChange={e => onChange({ marca: e.target.value })} placeholder="IP, SM, XM..." />
+        </label>
+        <label className="est-rotulo">Modelo
+          <input className="est-campo" value={valor.modelo} onChange={e => onChange({ modelo: e.target.value })} placeholder="XR/11, USB-C..." />
+        </label>
+      </div>
     </>
   );
 }
 
 function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose }) {
-  const [dados, setDados] = useState({ tipo: produto?.tipo || '', variacao: produto?.variacao || '', modelo: produto?.modelo || '' });
+  const [dados, setDados] = useState({ tipo: produto?.tipo || '', variacao: produto?.variacao || '', marca: produto?.marca || '', modelo: produto?.modelo || '' });
   const [qtd, setQtd] = useState(produto ? String(saldo) : '1');
   const [preco, setPreco] = useState(produto?.preco || 0);
   const [custo, setCusto] = useState(produto?.custo || 0);
@@ -86,7 +91,7 @@ function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose })
 
   const salvar = (e) => {
     e.preventDefault();
-    if (!dados.tipo.trim() && !dados.modelo.trim()) return;
+    if (!dados.tipo.trim() && !dados.modelo.trim() && !dados.marca.trim()) return;
     onSalvar({ ...dados, qtd: parseInt(qtd || '0', 10), preco, custo });
   };
 
@@ -114,15 +119,32 @@ function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose })
   );
 }
 
-function ColarLista({ onSalvar, onClose }) {
+function ColarLista({ produtos, onSalvar, onClose }) {
   const [texto, setTexto] = useState('');
-  const linhas = E.lerLinhas(texto);
+  const [tipo, setTipo] = useState('Película');
+  const tabela = E.lerTabela(texto, tipo.trim() || 'Película');
+  const linhas = tabela ? [] : E.lerLinhas(texto);
+  const jaTem = tabela ? tabela.itens.filter(i => E.acharProduto(produtos, i)) : [];
+  const repetidas = tabela ? tabela.lidas - tabela.itens.length : 0;
+  const unidades = tabela ? tabela.itens.reduce((s, i) => s + i.qtd, 0) : 0;
+  const n = tabela ? tabela.itens.length : linhas.length;
   return (
     <Janela titulo="Cadastrar várias de uma vez" onClose={onClose}>
-      <p className="est-sub">Uma por linha, com a quantidade na frente. Os preços você põe depois, tocando no produto.</p>
+      <p className="est-sub">Cole a planilha com a linha de títulos: QUANTIDADE, MARCA, CUSTO, PREÇO, MODELO e VERSÃO (cada coluna vai para o campo de mesmo nome do produto). Ou escreva uma por linha, com a quantidade na frente.</p>
       <textarea className="est-campo mt-2" rows={8} value={texto} onChange={e => setTexto(e.target.value)} placeholder={'3 Cabo USB-C\n2 Suporte moto\n1 Fone de ouvido'} />
-      <button type="button" className="est-btn est-btn-cheio mt-3" disabled={!linhas.length} onClick={() => onSalvar(linhas)}>
-        Cadastrar {linhas.length || ''} {linhas.length === 1 ? 'item' : 'itens'}
+      {tabela && (
+        <div className="est-aviso mt-2 space-y-1">
+          <p>Colunas lidas: {tabela.reconhecidas.join(', ')}.</p>
+          <p><b>{tabela.itens.length}</b> produtos · <b>{unidades}</b> unidades{tabela.itens[0] && tabela.itens.every(i => i.preco === tabela.itens[0].preco && i.custo === tabela.itens[0].custo) ? ` · ${fmt(tabela.itens[0].preco)} (custo ${fmt(tabela.itens[0].custo)})` : ''}</p>
+          {repetidas > 0 && <p>{repetidas} {repetidas === 1 ? 'linha repetida foi somada' : 'linhas repetidas foram somadas'}: {tabela.itens.filter(i => i.repetido).map(i => `${E.nomeProduto(i)} (${i.qtd})`).join(', ')}.</p>}
+          {jaTem.length > 0 && <p>{jaTem.length} já {jaTem.length === 1 ? 'existe' : 'existem'} no estoque e vão somar: {jaTem.map(i => E.nomeProduto(i)).join(', ')}.</p>}
+          <label className="est-rotulo">Produto desta lista
+            <input className="est-campo" value={tipo} onChange={e => setTipo(e.target.value)} />
+          </label>
+        </div>
+      )}
+      <button type="button" className="est-btn est-btn-cheio mt-3" disabled={!n} onClick={() => onSalvar(tabela ? tabela.itens : linhas.map(l => ({ tipo: '', modelo: l.nome, qtd: l.qtd })))}>
+        Cadastrar {n || ''} {n === 1 ? 'item' : 'itens'}
       </button>
     </Janela>
   );
@@ -138,9 +160,10 @@ export default function Estoque({ month, year }) {
   const [carrinho, setCarrinho] = useState({}); // produtoId -> { qtd, preco }
   const [erro, setErro] = useState('');
   const [vezes, setVezes] = useState(1);          // parcelas da venda a receber
+  const [desconto, setDesconto] = useState(0);   // promoção/combo: quanto sai do total
   const [fixos, setFixos] = useState([]);         // valores digitados (a última fecha o total)
   const [recebendo, setRecebendo] = useState(null); // { id, valor }
-  const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', modelo: '', qtd: '1' });
+  const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' });
   const [entregando, setEntregando] = useState([]);   // pedidos que a venda em andamento vai encerrar
   const [copiado, setCopiado] = useState('');       // cliente cuja cobrança acabou de ser copiada
 
@@ -171,7 +194,9 @@ export default function Estoque({ month, year }) {
   const itens = produtos.filter(p => carrinho[p.id]?.qtd).map(p => ({
     produtoId: p.id, nome: E.nomeProduto(p), qtd: carrinho[p.id].qtd, preco: carrinho[p.id].preco, custo: p.custo,
   }));
-  const total = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const soma = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const descontoOk = Math.min(Math.max(desconto, 0), soma);
+  const total = Math.round((soma - descontoOk) * 100) / 100;
   const parcelas = E.dividirParcelas(total, vezes, fixos);
 
   const mexer = (p, d) => setCarrinho(c => {
@@ -182,7 +207,7 @@ export default function Estoque({ month, year }) {
   const finalizar = (pago) => {
     if (!itens.length) return;
     if (!pago && !cliente.trim()) { setErro('Escreva o nome do cliente para deixar a receber.'); return; }
-    const venda = E.vender({ cliente, itens, pago, parcelas: pago ? null : parcelas });
+    const venda = E.vender({ cliente, itens, pago, parcelas: pago ? null : parcelas, desconto: descontoOk });
     // pedidos do mesmo cliente cujo produto entrou nesta venda ficam entregues
     const entregues = pedidos.filter(p => entregando.includes(p.id)
       && E.chaveNome(p.cliente) === E.chaveNome(cliente) && itens.some(i => E.chaveNome(i.nome) === E.chaveNome(p.produto)));
@@ -190,7 +215,7 @@ export default function Estoque({ month, year }) {
     if (entregues.length) E.mudarPedidos(entregues.map(p => p.id), 'entregue');
     setEntregando([]);
     registrarDesfazer(pago ? 'Venda à vista registrada' : 'Venda a receber registrada', [{ chave: E.K_VENDAS, id: venda.id, antes: null }, ...antesPedidos]);
-    setCarrinho({}); setCliente(''); setErro(''); setBusca(''); setVezes(1); setFixos([]); recarregar();
+    setCarrinho({}); setCliente(''); setErro(''); setBusca(''); setVezes(1); setFixos([]); setDesconto(0); recarregar();
     setAba('receber');
   };
 
@@ -230,7 +255,7 @@ export default function Estoque({ month, year }) {
     if (!pedido.cliente.trim() || !(pedido.tipo.trim() || pedido.modelo.trim())) { setErro('Escreva o cliente e o que ele pediu.'); return; }
     const novo = E.pedir({ ...pedido, qtd: parseInt(pedido.qtd || '1', 10) });
     registrarDesfazer('Pedido anotado', [{ chave: E.K_PEDIDOS, id: novo.id, antes: null }]);
-    setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
+    setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
     setErro(''); recarregar();
   };
 
@@ -241,7 +266,7 @@ export default function Estoque({ month, year }) {
     if (!prod) return;
     setCliente(p.cliente);
     setCarrinho({ [prod.id]: { qtd: Math.min(p.qtd, saldo[prod.id] || 0), preco: prod.preco } });
-    setEntregando([p.id]); setVezes(1); setFixos([]); setBusca(''); setErro('');
+    setEntregando([p.id]); setVezes(1); setFixos([]); setDesconto(0); setBusca(''); setErro('');
     setAba('vender');
   };
 
@@ -374,10 +399,21 @@ export default function Estoque({ month, year }) {
           })}
           {itens.length > 0 && (
             <div className="est-rodape">
-              <div className="flex items-center justify-between">
-                <span className="est-sub">{itens.reduce((s, i) => s + i.qtd, 0)} itens</span>
-                <b className="est-total hv">{fmt(total)}</b>
+              <div className="est-resumo" aria-label="Resumo da venda">
+                <p className="est-sub"><b>{E.chaveNome(cliente) ? cliente.trim() : 'Sem nome'}</b> · {itens.reduce((s, i) => s + i.qtd, 0)} {itens.reduce((s, i) => s + i.qtd, 0) === 1 ? 'item' : 'itens'}</p>
+                {itens.map(i => (
+                  <div key={i.produtoId} className="est-resumo-linha">
+                    <span className="min-w-0">{i.qtd}× {i.nome}</span>
+                    <span className="hv">{fmt(i.qtd * i.preco)}</span>
+                    <button className="est-icone" onClick={() => setCarrinho(c => ({ ...c, [i.produtoId]: { ...c[i.produtoId], qtd: 0 } }))} aria-label={`Tirar ${i.nome}`}><X size={14} /></button>
+                  </div>
+                ))}
               </div>
+              <div className="est-desconto">
+                <label>Desconto / combo<Dinheiro valor={descontoOk} onChange={setDesconto} aria-label="Desconto" /></label>
+                <label>Total a cobrar<Dinheiro valor={total} onChange={n => setDesconto(Math.max(soma - n, 0))} aria-label="Total a cobrar" /></label>
+              </div>
+              {descontoOk > 0 && <p className="est-sub hv">Itens {fmt(soma)} − desconto {fmt(descontoOk)} = <b>{fmt(total)}</b></p>}
               <div className="est-chips" role="group" aria-label="Parcelas">
                 {[1, 2, 3].map(n => <button key={n} className={`est-chip flex-1 ${vezes === n ? 'ativo' : ''}`} onClick={() => { setVezes(n); setFixos([]); }}>{n === 1 ? '1 parcela' : `${n} parcelas`}</button>)}
               </div>
@@ -481,8 +517,8 @@ export default function Estoque({ month, year }) {
           onExcluir={() => { E.excluirProduto(form.id); setForm(null); recarregar(); }} />
       )}
       {colando && (
-        <ColarLista onClose={() => setColando(false)}
-          onSalvar={(linhas) => { linhas.forEach(l => E.cadastrar({ tipo: '', modelo: l.nome, qtd: l.qtd })); setColando(false); recarregar(); }} />
+        <ColarLista produtos={produtos} onClose={() => setColando(false)}
+          onSalvar={(lista) => { lista.forEach(l => E.cadastrar(l)); setColando(false); recarregar(); }} />
       )}
     </div>
   );

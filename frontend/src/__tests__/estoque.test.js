@@ -96,6 +96,34 @@ describe('estoque', () => {
     expect([saldo(vidro.id), saldo(fosca.id)]).toEqual([2, 1]);
   });
 
+  it('desconto/combo baixa o total, a cobrança e o lucro', () => {
+    const a = E.cadastrar({ tipo: 'Fonte', modelo: 'Dupla', qtd: 2, preco: 12, custo: 5 });
+    const b = E.cadastrar({ tipo: 'Cabo', modelo: 'USB-C', qtd: 2, preco: 25, custo: 4 });
+    const itens = [{ produtoId: a.id, nome: 'Fonte Dupla', qtd: 1, preco: 12, custo: 5 }, { produtoId: b.id, nome: 'Cabo USB-C', qtd: 1, preco: 25, custo: 4 }];
+    const v = E.vender({ cliente: 'Ana', itens, pago: false, desconto: 7 });
+    expect(E.totalVenda(v)).toBe(30);
+    expect(E.vender({ cliente: 'B', itens, pago: false, desconto: 999 }).desconto).toBe(37); // nunca passa da soma
+    const conta = E.aReceberPorCliente([v], [])[0];
+    expect(conta.total).toBe(30);
+    expect(E.textoCobranca(conta, [])).toContain('• Desconto − R$');
+    expect((() => { const [ano, mes] = E.hoje().split('-').map(Number); return E.resumoMes([v], [], mes, ano).lucro; })()).toBe(30 - 9);
+  });
+
+  it('cola a planilha: soma repetidas, separa acabamento e lê preço', () => {
+    const t = 'QUANTIDADE\tMARCA\tCUSTO\tPREÇO\tMODELO\tVERSAO\n'
+      + '1\tRM\t R$ 3,00 \t R$ 20,00 \tNOTE 9S\tFOSCA\n'
+      + '1\tRM\t R$ 3,00 \t R$ 20,00 \tNOTE 9S\tFOSCA\n'
+      + '2\tIP\t R$ 3,00 \t R$ 20,00 \t12/12PRO\tVIDRO PRIVACIDADE\n'
+      + '1\tIP\t R$ 3,00 \t R$ 20,00 \t12/12PRO\tVIDRO\n';
+    const r = E.lerTabela(t);
+    expect(r.lidas).toBe(4);
+    expect(r.itens).toHaveLength(3);
+    expect(r.itens[0]).toMatchObject({ tipo: 'Película', variacao: 'Fosca', marca: 'RM', modelo: 'NOTE 9S', qtd: 2, preco: 20, custo: 3 });
+    expect(E.nomeProduto(r.itens[1])).toBe('Película Vidro privacidade IP 12/12PRO');
+    expect(r.reconhecidas).toEqual(['Quantidade','Marca','Modelo','Versão','Custo','Preço']);
+    expect(E.lerTabela('3 Cabo USB-C\n2 Suporte')).toBeNull();
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);

@@ -23,7 +23,7 @@ export function hoje() {
 // "Película iPhone XR", "pelicula  IPHONE-XR" e "PELÍCULA IPHONEXR" são o mesmo produto.
 export const chaveNome = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // O acabamento (vidro, fosca, privacidade...) faz parte do produto: cada um conta separado.
-export const nomeProduto = (p) => [p.tipo, p.variacao, p.modelo].map(s => (s || '').trim()).filter(Boolean).join(' ');
+export const nomeProduto = (p) => [p.tipo, p.variacao, p.marca, p.modelo].map(s => (s || '').trim()).filter(Boolean).join(' ');
 
 export function acharProduto(produtos, dados) {
   const k = chaveNome(nomeProduto(dados));
@@ -37,7 +37,10 @@ export function saldoPorProduto(entradas, vendas) {
   return s;
 }
 
-export const totalVenda = (v) => v.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+const cent = (v) => Math.round(v * 100);
+export const somaItens = (v) => v.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+// O que o cliente paga: soma dos itens menos o desconto combinado (promoção/combo).
+export const totalVenda = (v) => Math.max(cent(somaItens(v)) - cent(v.desconto || 0), 0) / 100;
 export const custoVenda = (v) => v.itens.reduce((s, i) => s + i.qtd * (i.custo || 0), 0);
 
 function lancarEntrada(produtoId, qtd) {
@@ -46,9 +49,9 @@ function lancarEntrada(produtoId, qtd) {
 }
 
 // Cadastra; se o produto já existe, soma a quantidade e atualiza preço/custo informados.
-export function cadastrar({ tipo, variacao, modelo, qtd = 0, preco = 0, custo = 0 }) {
+export function cadastrar({ tipo, variacao, marca, modelo, qtd = 0, preco = 0, custo = 0 }) {
   const produtos = ler(K_PRODUTOS);
-  const existente = acharProduto(produtos, { tipo, variacao, modelo });
+  const existente = acharProduto(produtos, { tipo, variacao, marca, modelo });
   let id;
   if (existente) {
     id = existente.id;
@@ -57,15 +60,15 @@ export function cadastrar({ tipo, variacao, modelo, qtd = 0, preco = 0, custo = 
     }
   } else {
     id = newId();
-    gravar(K_PRODUTOS, [...produtos, { id, tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), modelo: (modelo || '').trim(), preco, custo, updatedAt: agora() }]);
+    gravar(K_PRODUTOS, [...produtos, { id, tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), marca: (marca || '').trim(), modelo: (modelo || '').trim(), preco, custo, updatedAt: agora() }]);
   }
   lancarEntrada(id, qtd);
   return { id, somou: !!existente };
 }
 
 // Edita o cadastro e, se a quantidade contada for outra, lança a diferença como ajuste.
-export function editarProduto(id, { tipo, variacao = '', modelo, preco, custo, qtd }) {
-  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: tipo.trim(), variacao: variacao.trim(), modelo: modelo.trim(), preco, custo, updatedAt: agora() } : p));
+export function editarProduto(id, { tipo, variacao = '', marca = '', modelo, preco, custo, qtd }) {
+  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: tipo.trim(), variacao: variacao.trim(), marca: marca.trim(), modelo: modelo.trim(), preco, custo, updatedAt: agora() } : p));
   const atual = saldoPorProduto(ler(K_ENTRADAS), ler(K_VENDAS))[id] || 0;
   lancarEntrada(id, qtd - atual);
 }
@@ -73,18 +76,18 @@ export function editarProduto(id, { tipo, variacao = '', modelo, preco, custo, q
 export function excluirProduto(id) { gravar(K_PRODUTOS, ler(K_PRODUTOS).filter(p => p.id !== id)); }
 
 // parcelas: valores combinados de cada parcela (1 a 3); nada é recebido na hora da venda "a receber".
-export function vender({ cliente, itens, pago, parcelas }) {
+export function vender({ cliente, itens, pago, parcelas, desconto = 0 }) {
   const venda = {
     id: newId(), cliente: (cliente || '').trim(), data: hoje(), pago: !!pago, pagoEm: pago ? hoje() : null,
     parcelas: !pago && parcelas?.length > 1 ? parcelas.slice(0, 3) : null,
     itens: itens.map(({ produtoId, nome, qtd, preco, custo }) => ({ produtoId, nome, qtd, preco, custo: custo || 0 })),
+    desconto: 0,
     updatedAt: agora(),
   };
+  venda.desconto = Math.min(Math.max(cent(desconto || 0), 0), cent(somaItens(venda))) / 100;
   gravar(K_VENDAS, [...ler(K_VENDAS), venda]);
   return venda;
 }
-
-const cent = (v) => Math.round(v * 100);
 
 // Divide o total em n parcelas. "fixos" são os valores digitados nas primeiras; a última fecha a conta.
 export function dividirParcelas(total, n, fixos = []) {
@@ -170,8 +173,8 @@ export function aReceberPorCliente(vendas, pagamentos = []) {
 
 // ── Pedidos: o que o cliente pediu e ainda não foi entregue ──
 // status: 'buscar' (falta conseguir) → 'chegou' (já está no estoque) → 'entregue' (vendido).
-export function pedir({ cliente, tipo, variacao, modelo, qtd = 1 }) {
-  const partes = { tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), modelo: (modelo || '').trim() };
+export function pedir({ cliente, tipo, variacao, marca, modelo, qtd = 1 }) {
+  const partes = { tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), marca: (marca || '').trim(), modelo: (modelo || '').trim() };
   const pedido = {
     id: newId(), cliente: (cliente || '').trim(), ...partes, produto: nomeProduto(partes),
     qtd: Math.max(qtd, 1), data: hoje(), status: 'buscar', updatedAt: agora(),
@@ -188,7 +191,7 @@ export function excluirPedido(id) { gravar(K_PEDIDOS, ler(K_PEDIDOS).filter(p =>
 
 // O que comprou entra no estoque (soma no produto de mesmo nome, ou cria um).
 export function chegouPedido(pedido) {
-  const { id } = cadastrar({ tipo: pedido.tipo, variacao: pedido.variacao, modelo: pedido.modelo, qtd: pedido.qtd });
+  const { id } = cadastrar({ tipo: pedido.tipo, variacao: pedido.variacao, marca: pedido.marca, modelo: pedido.modelo, qtd: pedido.qtd });
   mudarPedidos([pedido.id], 'chegou');
   return id;
 }
@@ -215,6 +218,7 @@ export function textoCobranca(conta, pagamentos) {
     itens.set(i.nome, { qtd: atual.qtd + i.qtd, valor: atual.valor + i.qtd * i.preco });
   }));
   const total = conta.vendas.reduce((s, v) => s + totalVenda(v), 0);
+  const desconto = conta.vendas.reduce((s, v) => s + (v.desconto || 0), 0);
   const pago = total - conta.total;
   const linhas = [
     'Olá, tudo bem? 😊',
@@ -222,8 +226,9 @@ export function textoCobranca(conta, pagamentos) {
     '*Itens:*',
     '',
     ...[...itens].map(([nome, i]) => `• ${i.qtd} ${nome} ${reais(i.valor)}`),
-    '',
   ];
+  if (cent(desconto) > 0) linhas.push(`• Desconto − ${reais(desconto)}`);
+  linhas.push('');
   if (cent(pago) > 0) linhas.push(`Total: ${reais(total)}`, `Já pago: ${reais(pago)}`, `*Falta pagar,* ${reais(conta.total)}`);
   else linhas.push(`*Total a pagar,* ${reais(conta.total)}`);
   const v = conta.vendas.length === 1 ? conta.vendas[0] : null;
@@ -253,4 +258,43 @@ export function lerLinhas(texto) {
     const m = l.match(/^(\d{1,4})\s*[xX]?\s+(.+)$/);
     return m ? { qtd: parseInt(m[1], 10), nome: m[2].trim() } : { qtd: 1, nome: l };
   });
+}
+
+// ── Colar uma planilha (copiada do Excel/Sheets: colunas separadas por tab) ──
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const paraNumero = (s) => { const n = parseFloat(String(s || '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const primeiraMaiuscula = (s) => { const t = String(s || '').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+// Lê "QUANTIDADE  MARCA  CUSTO  PREÇO  MODELO  VERSAO" (pela linha de títulos). Devolve null se não for uma tabela.
+// Linhas que resultam no mesmo produto (mesmo tipo, versão e modelo) são somadas em uma só.
+export function lerTabela(texto, tipoPadrao = 'Película') {
+  const linhas = String(texto || '').split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim());
+  if (linhas.length < 2) return null;
+  const cab = linhas[0].split('\t').map(semAcento);
+  const col = (...nomes) => cab.findIndex(c => nomes.includes(c));
+  const iQtd = col('quantidade', 'qtd', 'qtde'), iModelo = col('modelo');
+  if (iQtd < 0 || iModelo < 0) return null;
+  const iMarca = col('marca'), iCusto = col('custo'), iPreco = col('preco', 'valor', 'venda');
+  const iVersao = col('versao', 'acabamento', 'tipo de pelicula'), iTipo = col('produto', 'tipo');
+  const mapa = new Map();
+  let lidas = 0;
+  linhas.slice(1).forEach(l => {
+    const c = l.split('\t');
+    const modelo = (c[iModelo] || '').trim();
+    if (!modelo) return;
+    const dados = {
+      tipo: (iTipo >= 0 && (c[iTipo] || '').trim()) || tipoPadrao,
+      variacao: iVersao >= 0 ? primeiraMaiuscula(c[iVersao]) : '',
+      marca: iMarca >= 0 ? (c[iMarca] || '').trim() : '',
+      modelo,
+    };
+    const qtd = parseInt(c[iQtd], 10) || 0, preco = paraNumero(c[iPreco]), custo = paraNumero(c[iCusto]);
+    const k = chaveNome(nomeProduto(dados));
+    lidas++;
+    const atual = mapa.get(k);
+    if (atual) { atual.qtd += qtd; atual.repetido = (atual.repetido || 1) + 1; if (preco) atual.preco = preco; if (custo) atual.custo = custo; }
+    else mapa.set(k, { ...dados, qtd, preco, custo });
+  });
+  const reconhecidas = [['Quantidade', iQtd], ['Marca', iMarca], ['Modelo', iModelo], ['Versão', iVersao], ['Custo', iCusto], ['Preço', iPreco], ['Produto', iTipo]].filter(([, i]) => i >= 0).map(([n]) => n);
+  return { itens: [...mapa.values()], lidas, reconhecidas };
 }
