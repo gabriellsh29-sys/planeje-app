@@ -80,7 +80,7 @@ describe('estoque', () => {
   it('pedidos: soma o que buscar, entra no estoque quando chega', () => {
     const p = E.pedir({ cliente: 'Pedro', tipo: 'Película', variacao: 'Fosca', modelo: 'iPhone 15', qtd: 1 });
     E.pedir({ cliente: 'Samara', tipo: 'pelicula', variacao: 'fosca', modelo: 'iphone 15', qtd: 2 });
-    expect(E.paraBuscar(E.ler(E.K_PEDIDOS))).toEqual([{ produto: 'Película Fosca iPhone 15', qtd: 3 }]);
+    expect(E.paraBuscar(E.ler(E.K_PEDIDOS))).toEqual([{ produto: 'PELÍCULA FOSCA IPHONE 15', qtd: 3 }]);
     const id = E.chegouPedido(p);
     expect(saldo(id)).toBe(1);
     expect(E.paraBuscar(E.ler(E.K_PEDIDOS))[0].qtd).toBe(2);
@@ -119,9 +119,15 @@ describe('estoque', () => {
     expect(r.lidas).toBe(4);
     expect(r.itens).toHaveLength(3);
     expect(r.itens[0]).toMatchObject({ tipo: 'Película', variacao: 'Fosca', marca: 'RM', modelo: 'NOTE 9S', qtd: 2, preco: 20, custo: 3 });
-    expect(E.nomeProduto(r.itens[1])).toBe('Película Vidro privacidade IP 12/12PRO');
+    expect(E.nomeProduto(r.itens[1])).toBe('PELÍCULA VIDRO PRIVACIDADE IP 12/12PRO');
     expect(r.reconhecidas).toEqual(['Quantidade','Marca','Modelo','Versão','Custo','Preço']);
     expect(E.lerTabela('3 Cabo USB-C\n2 Suporte')).toBeNull();
+  });
+
+  it('nomes sempre em caixa alta, mesmo o que foi gravado em minúsculas', () => {
+    const { id } = E.cadastrar({ tipo: 'Película', variacao: 'Fosca', marca: 'ip', modelo: '15 pro', qtd: 1 });
+    expect(E.ler(E.K_PRODUTOS).find(p => p.id === id).modelo).toBe('15 PRO');
+    expect(E.nomeProduto({ tipo: 'Película', variacao: 'Fosca', modelo: 'iPhone xr' })).toBe('PELÍCULA FOSCA IPHONE XR');
   });
 
   it('só o dono vê o estoque', () => {

@@ -23,7 +23,9 @@ export function hoje() {
 // "Película iPhone XR", "pelicula  IPHONE-XR" e "PELÍCULA IPHONEXR" são o mesmo produto.
 export const chaveNome = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // O acabamento (vidro, fosca, privacidade...) faz parte do produto: cada um conta separado.
-export const nomeProduto = (p) => [p.tipo, p.variacao, p.marca, p.modelo].map(s => (s || '').trim()).filter(Boolean).join(' ');
+// Tudo em CAIXA ALTA, como o dono escreve (vale também para o que já estava cadastrado em minúsculas).
+export const caixaAlta = (s) => String(s || '').trim().toLocaleUpperCase('pt-BR');
+export const nomeProduto = (p) => [p.tipo, p.variacao, p.marca, p.modelo].map(caixaAlta).filter(Boolean).join(' ');
 
 export function acharProduto(produtos, dados) {
   const k = chaveNome(nomeProduto(dados));
@@ -60,7 +62,7 @@ export function cadastrar({ tipo, variacao, marca, modelo, qtd = 0, preco = 0, c
     }
   } else {
     id = newId();
-    gravar(K_PRODUTOS, [...produtos, { id, tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), marca: (marca || '').trim(), modelo: (modelo || '').trim(), preco, custo, updatedAt: agora() }]);
+    gravar(K_PRODUTOS, [...produtos, { id, tipo: caixaAlta(tipo), variacao: caixaAlta(variacao), marca: caixaAlta(marca), modelo: caixaAlta(modelo), preco, custo, updatedAt: agora() }]);
   }
   lancarEntrada(id, qtd);
   return { id, somou: !!existente };
@@ -68,7 +70,7 @@ export function cadastrar({ tipo, variacao, marca, modelo, qtd = 0, preco = 0, c
 
 // Edita o cadastro e, se a quantidade contada for outra, lança a diferença como ajuste.
 export function editarProduto(id, { tipo, variacao = '', marca = '', modelo, preco, custo, qtd }) {
-  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: tipo.trim(), variacao: variacao.trim(), marca: marca.trim(), modelo: modelo.trim(), preco, custo, updatedAt: agora() } : p));
+  gravar(K_PRODUTOS, ler(K_PRODUTOS).map(p => p.id === id ? { ...p, tipo: caixaAlta(tipo), variacao: caixaAlta(variacao), marca: caixaAlta(marca), modelo: caixaAlta(modelo), preco, custo, updatedAt: agora() } : p));
   const atual = saldoPorProduto(ler(K_ENTRADAS), ler(K_VENDAS))[id] || 0;
   lancarEntrada(id, qtd - atual);
 }
@@ -174,7 +176,7 @@ export function aReceberPorCliente(vendas, pagamentos = []) {
 // ── Pedidos: o que o cliente pediu e ainda não foi entregue ──
 // status: 'buscar' (falta conseguir) → 'chegou' (já está no estoque) → 'entregue' (vendido).
 export function pedir({ cliente, tipo, variacao, marca, modelo, qtd = 1 }) {
-  const partes = { tipo: (tipo || '').trim(), variacao: (variacao || '').trim(), marca: (marca || '').trim(), modelo: (modelo || '').trim() };
+  const partes = { tipo: caixaAlta(tipo), variacao: caixaAlta(variacao), marca: caixaAlta(marca), modelo: caixaAlta(modelo) };
   const pedido = {
     id: newId(), cliente: (cliente || '').trim(), ...partes, produto: nomeProduto(partes),
     qtd: Math.max(qtd, 1), data: hoje(), status: 'buscar', updatedAt: agora(),
