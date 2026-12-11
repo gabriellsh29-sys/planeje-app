@@ -309,10 +309,24 @@ export default function Resumo({ loading, month, year }) {
   }, [month, year, syncVer]);
 
   const saldoConta = saldoInicial - acumulado.expense + acumulado.income;
-  // Saldo previsto no fim do mês: saldo de hoje + receitas ainda não recebidas - contas ainda não pagas.
-  const pendingIncome = receitas.filter(t => !t.pago).reduce((s, t) => s + parseFloat(t.amount || 0), 0);
-  const temPendencias = pendingExpense > 0 || pendingIncome > 0;
-  const saldoPrevisto = saldoConta + pendingIncome - pendingExpense;
+  // Conta aberta do saldo: o que ainda vai entrar e sair. Em mês futuro soma também o que está em
+  // aberto desde o mês atual, senão janeiro "esqueceria" as contas de dezembro.
+  const pendencias = useMemo(() => {
+    const agora = new Date();
+    const fim = year * 12 + (month - 1);
+    const inicio = Math.min(fim, agora.getFullYear() * 12 + agora.getMonth());
+    let aPagar = 0, aReceber = 0;
+    for (let k = inicio; k <= fim; k++) {
+      const yy = Math.floor(k / 12), mm = (k % 12) + 1;
+      aPagar += [...loadDespesas(mm, yy), ...loadFaturas(mm, yy)].filter(t => !t.pago)
+        .reduce((s, t) => s + Math.max(parseFloat(t.amount || 0) - parseFloat(t.valorPago || 0), 0), 0);
+      aReceber += loadReceitas(mm, yy).filter(t => !t.pago).reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+    }
+    return { aPagar, aReceber, acumula: inicio < fim };
+  }, [month, year, syncVer]);
+  const temPendencias = pendencias.aPagar > 0 || pendencias.aReceber > 0;
+  const sobra = saldoConta + pendencias.aReceber - pendencias.aPagar;
+  const nomeMes = new Date(year, month - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
 
   const openEditSaldo = () => { setSaldoInput(saldoInicial > 0 ? saldoInicial.toFixed(2).replace('.', ',') : ''); setEditSaldo(true); };
   const saveSaldo = () => { const val = parseFloat(saldoInput.replace(',', '.')) || 0; setSaldo(val); setSaldoInicial(val); setEditSaldo(false); };
@@ -404,14 +418,15 @@ export default function Resumo({ loading, month, year }) {
               style={{ fontSize: 34, color: saldoConta >= 0 ? '#22c55e' : '#fb7185' }}>
               {fmt(saldoConta)}
             </p>
-            <p className="hv mt-2 text-xs text-white">
-              {pagoExpense === 0 && pagoIncome === 0 ? 'Sem pagamentos ou recebimentos neste mês' : `Pago: ${fmt(pagoExpense)} · Recebido: ${fmt(pagoIncome)}`}
-            </p>
             {temPendencias && (
-              <p className="hv mt-1 text-xs text-white" title="Saldo em conta + receitas a receber - contas a pagar neste mês">
-                Previsto no fim do mês:{' '}
-                <span className="font-semibold" style={{ color: saldoPrevisto >= 0 ? '#22c55e' : '#fb7185' }}>{fmt(saldoPrevisto)}</span>
-              </p>
+              <dl className="hv conta-aberta text-white">
+                <div><dt>A receber{pendencias.acumula ? ` até ${nomeMes}` : ''}</dt><dd>{fmt(pendencias.aReceber)}</dd></div>
+                <div><dt>A pagar{pendencias.acumula ? ` até ${nomeMes}` : ''}</dt><dd>− {fmt(pendencias.aPagar)}</dd></div>
+                <div className="conta-resultado">
+                  <dt>{sobra >= 0 ? 'Vai sobrar' : 'Vai faltar'}</dt>
+                  <dd style={{ color: sobra >= 0 ? '#22c55e' : '#fb7185' }}>{fmt(Math.abs(sobra))}</dd>
+                </div>
+              </dl>
             )}
           </div>
           <button onClick={openEditSaldo}
