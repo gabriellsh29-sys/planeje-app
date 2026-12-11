@@ -118,8 +118,9 @@ describe('estoque', () => {
     const r = E.lerTabela(t);
     expect(r.lidas).toBe(4);
     expect(r.itens).toHaveLength(3);
-    expect(r.itens[0]).toMatchObject({ tipo: 'Película', variacao: 'Fosca', modelo: 'RM NOTE 9S', qtd: 2, preco: 20, custo: 3 });
+    expect(r.itens[0]).toMatchObject({ tipo: 'Película', variacao: 'Fosca', marca: 'RM', modelo: 'NOTE 9S', qtd: 2, preco: 20, custo: 3 });
     expect(E.nomeProduto(r.itens[1])).toBe('Película Vidro privacidade IP 12/12PRO');
+    expect(r.reconhecidas).toEqual(['Quantidade','Marca','Modelo','Versão','Custo','Preço']);
     expect(E.lerTabela('3 Cabo USB-C\n2 Suporte')).toBeNull();
   });
 

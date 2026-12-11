@@ -68,15 +68,20 @@ function CamposProduto({ valor, onChange, tipos }) {
         <input className="est-campo" value={valor.variacao} onChange={e => onChange({ variacao: e.target.value })} placeholder="Vidro, fosca, privacidade..." />
       </label>
       {acabamentos.length > 0 && chips(acabamentos, 'variacao')}
-      <label className="est-rotulo">Modelo
-        <input className="est-campo" value={valor.modelo} onChange={e => onChange({ modelo: e.target.value })} placeholder="iPhone XR, USB-C..." />
-      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="est-rotulo">Marca
+          <input className="est-campo" value={valor.marca || ''} onChange={e => onChange({ marca: e.target.value })} placeholder="IP, SM, XM..." />
+        </label>
+        <label className="est-rotulo">Modelo
+          <input className="est-campo" value={valor.modelo} onChange={e => onChange({ modelo: e.target.value })} placeholder="XR/11, USB-C..." />
+        </label>
+      </div>
     </>
   );
 }
 
 function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose }) {
-  const [dados, setDados] = useState({ tipo: produto?.tipo || '', variacao: produto?.variacao || '', modelo: produto?.modelo || '' });
+  const [dados, setDados] = useState({ tipo: produto?.tipo || '', variacao: produto?.variacao || '', marca: produto?.marca || '', modelo: produto?.modelo || '' });
   const [qtd, setQtd] = useState(produto ? String(saldo) : '1');
   const [preco, setPreco] = useState(produto?.preco || 0);
   const [custo, setCusto] = useState(produto?.custo || 0);
@@ -86,7 +91,7 @@ function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose })
 
   const salvar = (e) => {
     e.preventDefault();
-    if (!dados.tipo.trim() && !dados.modelo.trim()) return;
+    if (!dados.tipo.trim() && !dados.modelo.trim() && !dados.marca.trim()) return;
     onSalvar({ ...dados, qtd: parseInt(qtd || '0', 10), preco, custo });
   };
 
@@ -125,10 +130,11 @@ function ColarLista({ produtos, onSalvar, onClose }) {
   const n = tabela ? tabela.itens.length : linhas.length;
   return (
     <Janela titulo="Cadastrar várias de uma vez" onClose={onClose}>
-      <p className="est-sub">Cole a planilha (com os títulos QUANTIDADE, MARCA, CUSTO, PREÇO, MODELO, VERSÃO) ou escreva uma por linha, com a quantidade na frente.</p>
+      <p className="est-sub">Cole a planilha com a linha de títulos: QUANTIDADE, MARCA, CUSTO, PREÇO, MODELO e VERSÃO (cada coluna vai para o campo de mesmo nome do produto). Ou escreva uma por linha, com a quantidade na frente.</p>
       <textarea className="est-campo mt-2" rows={8} value={texto} onChange={e => setTexto(e.target.value)} placeholder={'3 Cabo USB-C\n2 Suporte moto\n1 Fone de ouvido'} />
       {tabela && (
         <div className="est-aviso mt-2 space-y-1">
+          <p>Colunas lidas: {tabela.reconhecidas.join(', ')}.</p>
           <p><b>{tabela.itens.length}</b> produtos · <b>{unidades}</b> unidades{tabela.itens[0] && tabela.itens.every(i => i.preco === tabela.itens[0].preco && i.custo === tabela.itens[0].custo) ? ` · ${fmt(tabela.itens[0].preco)} (custo ${fmt(tabela.itens[0].custo)})` : ''}</p>
           {repetidas > 0 && <p>{repetidas} {repetidas === 1 ? 'linha repetida foi somada' : 'linhas repetidas foram somadas'}: {tabela.itens.filter(i => i.repetido).map(i => `${E.nomeProduto(i)} (${i.qtd})`).join(', ')}.</p>}
           {jaTem.length > 0 && <p>{jaTem.length} já {jaTem.length === 1 ? 'existe' : 'existem'} no estoque e vão somar: {jaTem.map(i => E.nomeProduto(i)).join(', ')}.</p>}
@@ -157,7 +163,7 @@ export default function Estoque({ month, year }) {
   const [desconto, setDesconto] = useState(0);   // promoção/combo: quanto sai do total
   const [fixos, setFixos] = useState([]);         // valores digitados (a última fecha o total)
   const [recebendo, setRecebendo] = useState(null); // { id, valor }
-  const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', modelo: '', qtd: '1' });
+  const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' });
   const [entregando, setEntregando] = useState([]);   // pedidos que a venda em andamento vai encerrar
   const [copiado, setCopiado] = useState('');       // cliente cuja cobrança acabou de ser copiada
 
@@ -249,7 +255,7 @@ export default function Estoque({ month, year }) {
     if (!pedido.cliente.trim() || !(pedido.tipo.trim() || pedido.modelo.trim())) { setErro('Escreva o cliente e o que ele pediu.'); return; }
     const novo = E.pedir({ ...pedido, qtd: parseInt(pedido.qtd || '1', 10) });
     registrarDesfazer('Pedido anotado', [{ chave: E.K_PEDIDOS, id: novo.id, antes: null }]);
-    setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
+    setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
     setErro(''); recarregar();
   };
 
