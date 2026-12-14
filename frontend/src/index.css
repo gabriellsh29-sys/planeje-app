@@ -297,6 +297,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; m
 html.kb-open nav.fixed.bottom-0,
 html.kb-open .fab-safe,
 html.kb-open .fab-safe-lg { display: none !important; }
+/* Estoque: o resumo da venda sobe junto com o teclado (tem campos de valor) e cabe na área visível. */
+@media (max-width:767px) { html.kb-open .est-rodape { bottom: calc(var(--kb, 0px) + 8px); max-height: calc(var(--vv-h, 100vh) - 24px); } html.kb-open .est.com-rodape { padding-bottom: calc(var(--kb, 0px) + 300px); } }
 html.kb-open .pb-kb { padding-bottom: calc(var(--kb, 0px) + 1rem) !important; }
 
 /* Teclado aberto dentro da lista de categorias: some o título (a alça e o campo de busca bastam)
