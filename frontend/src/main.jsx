@@ -9,6 +9,13 @@ import { iniciarViewport } from './lib/viewport';
 
 iniciarViewport();
 
+// iPhone com o app instalado: o gesto de "voltar" (arrastar da borda esquerda) mostrava a tela de login
+// por trás do app. Mantemos uma entrada extra no histórico para o gesto não sair da tela atual.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches)) {
+  history.pushState({ guarda: 1 }, '', location.href);
+  window.addEventListener('popstate', () => history.pushState({ guarda: 1 }, '', location.href));
+}
+
 if (import.meta.env.VITE_SUPABASE_URL) {
   const link = document.createElement('link');
   link.rel = 'preconnect';
