@@ -179,8 +179,7 @@ export default function Estoque({ month, year }) {
     return { produtos, vendas, pagamentos: E.ler(E.K_PAGAMENTOS), pedidos: E.ler(E.K_PEDIDOS), saldo: E.saldoPorProduto(E.ler(E.K_ENTRADAS), vendas) };
   }, [ver]);
 
-  const k = E.chaveNome(busca);
-  const filtrados = produtos.filter(p => !k || E.chaveNome(E.nomeProduto(p)).includes(k));
+  const filtrados = E.buscarProdutos(produtos, busca);
   const unidades = produtos.reduce((s, p) => s + Math.max(saldo[p.id] || 0, 0), 0);
   const resumo = E.resumoMes(vendas, pagamentos, month, year);
   const contas = E.aReceberPorCliente(vendas, pagamentos);
