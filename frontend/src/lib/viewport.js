@@ -15,16 +15,21 @@ export function iniciarViewport() {
   const toque = window.matchMedia?.('(pointer: coarse)').matches;
   const campoTexto = (el) => !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio|button|submit|range|file|date|time|hidden)$/.test(el.type || '');
   let focado = false;
+  const valores = {};
+  let ultimoAberto = null;
+  const definir = (nome, valor) => { if (valores[nome] !== valor) { valores[nome] = valor; root.style.setProperty(nome, valor); } };
 
   const aplicar = () => {
     const h = vv ? vv.height : window.innerHeight;
     const top = vv ? vv.offsetTop : 0;
     const kb = Math.max(0, window.innerHeight - h - top);
     const aberto = kb > LIMIAR_TECLADO || (toque && focado);
-    root.style.setProperty('--vv-h', `${Math.round(h)}px`);
-    root.style.setProperty('--vv-top', `${Math.round(top)}px`);
-    root.style.setProperty('--kb', `${aberto ? Math.round(kb) : 0}px`);
-    root.classList.toggle('kb-open', aberto);
+    // Só mexe no CSS quando o valor mudou: no iOS esses eventos disparam o tempo todo ao rolar com o
+    // teclado aberto, e reescrever a mesma variável faz a página recalcular e "tremer".
+    definir('--vv-h', `${Math.round(h)}px`);
+    definir('--vv-top', `${Math.round(top)}px`);
+    definir('--kb', `${aberto ? Math.round(kb) : 0}px`);
+    if (aberto !== ultimoAberto) { ultimoAberto = aberto; root.classList.toggle('kb-open', aberto); }
   };
   aplicar();
 

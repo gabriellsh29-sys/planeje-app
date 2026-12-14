@@ -12,6 +12,9 @@
 
   html { font-size: 15px; }
 
+  /* Sem arrastar para os lados: a página só rola para cima/baixo (áreas com rolagem lateral própria seguem funcionando). */
+  html, body { overflow-x: hidden; touch-action: pan-y; }
+
   body {
     background-color: #0f172a;
     color: #ffffff;
