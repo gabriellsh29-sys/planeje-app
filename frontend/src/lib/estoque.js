@@ -300,3 +300,47 @@ export function lerTabela(texto, tipoPadrao = 'Película') {
   const reconhecidas = [['Quantidade', iQtd], ['Marca', iMarca], ['Modelo', iModelo], ['Versão', iVersao], ['Custo', iCusto], ['Preço', iPreco], ['Produto', iTipo]].filter(([, i]) => i >= 0).map(([n]) => n);
   return { itens: [...mapa.values()], lidas, reconhecidas };
 }
+
+// ── Busca por semelhança ──
+// Sem acento/maiúscula, qualquer ordem das palavras, letras e números ("15 pro max" acha "15 PRO MAX/PLUS"),
+// aceita um errinho de digitação e conhece as siglas de marca ("iphone" acha "IP", "samsung" acha "SM"...).
+const palavras = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const SIGLAS = { iphone: 'ip', apple: 'ip', samsung: 'sm', galaxy: 'sm', xiaomi: 'xm', poco: 'xm', motorola: 'mt', moto: 'mt', redmi: 'rm', realme: 'rm' };
+
+function distancia(a, b) { // Levenshtein
+  const m = a.length, n = b.length;
+  let ant = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const atual = [i];
+    for (let j = 1; j <= n; j++) atual[j] = Math.min(ant[j] + 1, atual[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    ant = atual;
+  }
+  return ant[n];
+}
+
+// 3 = palavra inteira, 2 = começo/trecho, 1 = quase (um errinho), 0 = não bate.
+function pontoPalavra(q, nome) {
+  const alvo = SIGLAS[q] || q;
+  let melhor = 0;
+  for (const w of nome) {
+    if (w === alvo || w === q) return 3;
+    if (w.startsWith(q)) melhor = Math.max(melhor, 2);
+    else if (q.length >= 3 && !/^\d+$/.test(q) && w.includes(q)) melhor = Math.max(melhor, 2);
+    else if (q.length >= 4 && !/\d/.test(q) && distancia(q, w.slice(0, q.length + 1)) <= 1) melhor = Math.max(melhor, 1);
+  }
+  return melhor;
+}
+
+export function buscarProdutos(produtos, texto) {
+  const qs = palavras(texto);
+  if (!qs.length) return produtos;
+  return produtos
+    .map(p => {
+      const nome = palavras(nomeProduto(p));
+      const pontos = qs.map(q => pontoPalavra(q, nome));
+      return { p, ok: pontos.every(x => x > 0), total: pontos.reduce((a, b) => a + b, 0) };
+    })
+    .filter(x => x.ok)
+    .sort((a, b) => b.total - a.total) // estável: empate mantém a ordem alfabética
+    .map(x => x.p);
+}

@@ -130,6 +130,22 @@ describe('estoque', () => {
     expect(E.nomeProduto({ tipo: 'Película', variacao: 'Fosca', modelo: 'iPhone xr' })).toBe('PELÍCULA FOSCA IPHONE XR');
   });
 
+  it('busca por semelhança: sem acento, qualquer ordem, letra e número, sigla e errinho', () => {
+    ['FOSCA|IP|13/13PRO/14', 'VIDRO PRIVACIDADE|IP|15 PRO MAX/PLUS', 'FOSCA|SM|A15/A25/M34', 'VIDRO|IP|12/12PRO'].forEach(l => {
+      const [variacao, marca, modelo] = l.split('|');
+      E.cadastrar({ tipo: 'Película', variacao, marca, modelo, qtd: 1 });
+    });
+    const achar = (q) => E.buscarProdutos(E.ler(E.K_PRODUTOS), q).map(E.nomeProduto);
+    expect(achar('pelicula')).toHaveLength(4);
+    expect(achar('15 pro max')).toEqual(['PELÍCULA VIDRO PRIVACIDADE IP 15 PRO MAX/PLUS']);
+    expect(achar('fosca iphone')).toEqual(['PELÍCULA FOSCA IP 13/13PRO/14']);
+    expect(achar('samsung a15')).toEqual(['PELÍCULA FOSCA SM A15/A25/M34']);
+    expect(achar('privacidade 15')).toHaveLength(1);
+    expect(achar('foska')).toHaveLength(2);       // errinho de digitação
+    expect(achar('1')).toHaveLength(3);           // número: começo da palavra (13, 15, 12), não "A15"
+    expect(achar('xyz')).toHaveLength(0);
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);
