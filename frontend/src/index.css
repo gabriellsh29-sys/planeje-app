@@ -433,6 +433,12 @@ html .est-parcelas .est-campo, html[data-tema="claro"][data-tema="claro"] .est-p
 .est-venda-bloco .est-venda { border-top:0; margin-top:0; padding-top:0; }
 .est-recebendo { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 @media (max-width:767px) { .est.com-rodape { padding-bottom:330px; } }
+/* Computador: o resumo da venda fica preso embaixo da tela, na coluna do conteúdo (antes ficava no fim da
+   lista, longe do produto escolhido, e parecia que não dava para prosseguir). */
+@media (min-width:768px) {
+  .est-rodape { position:fixed; z-index:30; bottom:16px; left:calc(220px + (100vw - 220px) / 2); transform:translateX(-50%); width:min(688px, calc(100vw - 220px - 32px)); max-height:calc(100vh - 32px); overflow-y:auto; }
+  .est.com-rodape { padding-bottom:380px; }
+}
 .est-fundo { background:rgba(0,0,0,.55); }
 .est-janela { width:100%; max-width:440px; max-height:min(92%,720px); display:flex; flex-direction:column; border-radius:20px; background:var(--est-folha); color:var(--est-texto); border:1px solid var(--est-borda); overflow:hidden; }
 .est-janela-topo { display:flex; align-items:center; justify-content:space-between; padding:10px 10px 6px 18px; flex-shrink:0; }
