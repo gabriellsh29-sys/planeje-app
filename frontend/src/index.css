@@ -13,7 +13,9 @@
   html { font-size: 15px; }
 
   /* Sem arrastar para os lados: a página só rola para cima/baixo (áreas com rolagem lateral própria seguem funcionando). */
-  html, body { overflow-x: hidden; touch-action: pan-y; }
+  /* "clip" corta o que passa dos lados SEM criar uma área de rolagem própria (com "hidden" no html e no body a
+     roda do mouse parava de rolar a página no computador). O "hidden" antes é só para navegadores sem "clip". */
+  html, body { overflow-x: hidden; overflow-x: clip; touch-action: pan-y; }
 
   body {
     background-color: #0f172a;
