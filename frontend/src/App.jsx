@@ -226,7 +226,7 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto pb-16 md:pb-0 pb-kb">
+        <div className={`flex-1 overflow-y-auto pb-kb ${showFab ? "pb-40 md:pb-24" : "pb-16 md:pb-0"}`}>
           <ChunkErrorBoundary>
             <Suspense fallback={<PageFallback />}>
               {page === 'resumo'       && <Resumo key={refreshKey} month={month} year={year} />}
