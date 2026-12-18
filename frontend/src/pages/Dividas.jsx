@@ -1296,9 +1296,12 @@ export default function Dividas({ month, year }) {
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {ordenarAZ(categorias.filter(c => !CATEGORIAS_PADRAO.includes(c))).map(c => (
                       <div key={c} className="flex items-center gap-1 badge text-gold"
-                        style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.2)' }}>
-                        <span className="text-[10px]">{c}</span>
-                        <button type="button" onClick={() => removerCategoria(c)} className="text-gold/50 hover:text-expense transition text-xs leading-none">×</button>
+                        style={form.categoria === c
+                          ? { background: 'rgba(34,197,94,0.18)', border: '1px solid rgba(34,197,94,0.55)' }
+                          : { background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.2)' }}>
+                        <button type="button" onClick={() => updateForm({ categoria: c })} aria-pressed={form.categoria === c}
+                          className="text-[10px] font-semibold">{c}</button>
+                        <button type="button" onClick={() => removerCategoria(c)} aria-label={`Apagar categoria ${c}`} className="text-gold/50 hover:text-expense transition text-xs leading-none">×</button>
                       </div>
                     ))}
                   </div>
