@@ -155,7 +155,7 @@ function ColarLista({ produtos, onSalvar, onClose }) {
   );
 }
 
-function EditarVenda({ venda, produtos, saldo, onSalvar, onClose }) {
+function EditarVenda({ venda, produtos, saldo, recebido = 0, onSalvar, onClose }) {
   const [itens, setItens] = useState(venda.itens.map(i => ({ ...i })));
   const [desconto, setDesconto] = useState(venda.desconto || 0);
   const [busca, setBusca] = useState('');
@@ -216,6 +216,7 @@ function EditarVenda({ venda, produtos, saldo, onSalvar, onClose }) {
         <label>Desconto / combo<Dinheiro valor={descontoOk} onChange={setDesconto} aria-label="Desconto" /></label>
         <label>Total a cobrar<Dinheiro valor={total} onChange={n => setDesconto(Math.max(soma - n, 0))} aria-label="Total a cobrar" /></label>
       </div>
+      {recebido > 0 && cent2(total) < cent2(recebido) && <p className="est-aviso">O total ficou menor que o já recebido ({fmt(recebido)}): o recebimento será ajustado para {fmt(total)}.</p>}
       {venda.parcelas && cent2(total) !== cent2(E.totalVenda(venda)) && <p className="est-aviso">O total mudou: as parcelas combinadas voltam a uma só.</p>}
       <button type="button" className="est-btn est-btn-cheio mt-3" disabled={vazia} onClick={() => onSalvar(itens, descontoOk)}>Salvar alterações</button>
     </Janela>
@@ -317,8 +318,9 @@ export default function Estoque({ month, year }) {
 
   const salvarEdicao = (itensNovos, descontoNovo) => {
     const antes = lerItem(E.K_VENDAS, editando.id);
+    const antesPag = pagamentos.filter(p => p.vendaId === editando.id).map(p => ({ chave: E.K_PAGAMENTOS, id: p.id, antes: lerItem(E.K_PAGAMENTOS, p.id) }));
     if (!E.editarVenda(editando.id, { itens: itensNovos, desconto: descontoNovo })) return;
-    registrarDesfazer('Venda alterada', [{ chave: E.K_VENDAS, id: editando.id, antes }]);
+    registrarDesfazer('Venda alterada', [{ chave: E.K_VENDAS, id: editando.id, antes }, ...antesPag]);
     setEditando(null); recarregar();
   };
 
@@ -581,14 +583,18 @@ export default function Estoque({ month, year }) {
                         </div>
                       </div>
                     ) : (
-                      <button className="est-btn est-btn-cheio mt-2" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>
-                        Recebi {prox.de > 1 ? `parcela ${prox.numero} de ${prox.de}` : ''}
-                      </button>
+                      c.vendas.length > 1 ? (
+                        <button className="est-link" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>Recebi só parte desta venda</button>
+                      ) : (
+                        <button className="est-btn est-btn-cheio mt-2" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>
+                          Recebi {prox.de > 1 ? `parcela ${prox.numero} de ${prox.de}` : ''}
+                        </button>
+                      )
                     )}
                   </div>
                 );
               })}
-              {c.vendas.length > 1 && <button className="est-btn w-full mt-2" onClick={() => receber(c.vendas, Infinity, `${c.cliente} quitou tudo`)}>Quitou tudo</button>}
+              {c.vendas.length > 1 && <button className="est-btn est-btn-cheio w-full mt-3" onClick={() => receber(c.vendas, Infinity, `${c.cliente} quitou tudo`)}>Recebi tudo · {fmt(c.total)}</button>}
             </div>
           ))}
           {pagasNoMes.length > 0 && <p className="est-titulo">Recebidos em {MESES[month - 1]}</p>}
@@ -599,6 +605,7 @@ export default function Estoque({ month, year }) {
                 <span className="est-sub">{dia(p.data)} · {p.venda.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
               </span>
               <b className="hv">{fmt(p.valor)}</b>
+              <button className="est-icone" onClick={() => setEditando(p.venda)} aria-label={`Editar venda de ${p.venda.cliente || 'sem nome'}`}><Pencil size={15} /></button>
               <button className="est-link" onClick={() => naoRecebi(p)}>não recebi</button>
             </div>
           ))}
@@ -611,7 +618,7 @@ export default function Estoque({ month, year }) {
           onExcluir={() => { E.excluirProduto(form.id); setForm(null); recarregar(); }} />
       )}
       {editando && (
-        <EditarVenda venda={editando} produtos={produtos} saldo={saldo} onSalvar={salvarEdicao} onClose={() => setEditando(null)} />
+        <EditarVenda venda={editando} produtos={produtos} saldo={saldo} recebido={E.recebimentos(editando, pagamentos).reduce((a, p) => a + p.valor, 0)} onSalvar={salvarEdicao} onClose={() => setEditando(null)} />
       )}
       {colando && (
         <ColarLista produtos={produtos} onClose={() => setColando(false)}

@@ -166,6 +166,23 @@ describe('estoque', () => {
     expect(E.ler(E.K_VENDAS)).toHaveLength(1);
   });
 
+  it('editar venda paga: total menor ajusta o que foi recebido; à vista acompanha o novo total', () => {
+    const a = E.cadastrar({ tipo: 'Cabo', modelo: 'USB-C', qtd: 5, preco: 25, custo: 4 });
+    const it = (qtd) => ({ produtoId: a.id, nome: 'CABO USB-C', qtd, preco: 25, custo: 4 });
+    const aVista = E.vender({ cliente: 'Bia', itens: [it(2)], pago: true });
+    E.editarVenda(aVista.id, { itens: [it(3)] });
+    const lida = E.ler(E.K_VENDAS).find(v => v.id === aVista.id);
+    expect(E.recebimentos(lida, [])[0].valor).toBe(75);
+    expect(saldo(a.id)).toBe(2);
+    const parc = E.vender({ cliente: 'Caio', itens: [it(2)], pago: false });
+    E.receber([parc.id], 30); E.receber([parc.id], 20);
+    expect(E.falta(parc, E.ler(E.K_PAGAMENTOS))).toBe(0);
+    E.editarVenda(parc.id, { itens: [it(1)] }); // total 25, tinha entrado 50
+    const pags = E.ler(E.K_PAGAMENTOS).filter(p => p.vendaId === parc.id);
+    expect(pags.reduce((s, p) => s + p.valor, 0)).toBe(25);
+    expect(E.falta(E.ler(E.K_VENDAS).find(v => v.id === parc.id), E.ler(E.K_PAGAMENTOS))).toBe(0);
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);
