@@ -146,6 +146,26 @@ describe('estoque', () => {
     expect(achar('xyz')).toHaveLength(0);
   });
 
+  it('editar venda: tirar item devolve ao estoque, acrescentar baixa, total muda e parcelas voltam a uma', () => {
+    const a = E.cadastrar({ tipo: 'Cabo', modelo: 'USB-C', qtd: 5, preco: 25, custo: 4 });
+    const b = E.cadastrar({ tipo: 'Fonte', modelo: 'Dupla', qtd: 3, preco: 12, custo: 5 });
+    const item = (x, nome, qtd, preco) => ({ produtoId: x.id, nome, qtd, preco, custo: 4 });
+    const v = E.vender({ cliente: 'Ana', itens: [item(a, 'CABO USB-C', 2, 25), item(b, 'FONTE DUPLA', 1, 12)], pago: false, parcelas: [30, 32] });
+    expect([saldo(a.id), saldo(b.id)]).toEqual([3, 2]);
+    // tira a fonte (volta ao estoque) e leva mais um cabo
+    const nova = E.editarVenda(v.id, { itens: [item(a, 'CABO USB-C', 3, 25), item(b, 'FONTE DUPLA', 0, 12)], desconto: 0 });
+    expect([saldo(a.id), saldo(b.id)]).toEqual([2, 3]);
+    expect(E.totalVenda(nova)).toBe(75);
+    expect(nova.parcelas).toBeNull();
+    expect(nova.itens).toHaveLength(1);
+    // desconto continua valendo e nunca passa da soma
+    expect(E.editarVenda(v.id, { itens: nova.itens, desconto: 5 }).desconto).toBe(5);
+    expect(E.editarVenda(v.id, { itens: nova.itens, desconto: 9999 }).desconto).toBe(75);
+    // sem itens: não grava
+    expect(E.editarVenda(v.id, { itens: [item(a, 'CABO USB-C', 0, 25)] })).toBeNull();
+    expect(E.ler(E.K_VENDAS)).toHaveLength(1);
+  });
+
   it('só o dono vê o estoque', () => {
     expect(ehDono({ email: 'outra@pessoa.com' })).toBe(false);
     expect(ehDono(null)).toBe(false);
