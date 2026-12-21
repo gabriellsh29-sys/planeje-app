@@ -183,6 +183,7 @@ export default function Estoque({ month, year }) {
   const unidades = produtos.reduce((s, p) => s + Math.max(saldo[p.id] || 0, 0), 0);
   const resumo = E.resumoMes(vendas, pagamentos, month, year);
   const contas = E.aReceberPorCliente(vendas, pagamentos);
+  const contaDoCliente = E.chaveNome(cliente) ? contas.find(c => c.chave === E.chaveNome(cliente)) : null;
   const clientes = [...new Map(vendas.filter(v => v.cliente).map(v => [E.chaveNome(v.cliente), v.cliente])).values()].reverse();
   const pagasNoMes = vendas.flatMap(v => E.recebimentos(v, pagamentos).map(p => ({ ...p, venda: v })))
     .filter(p => p.data?.startsWith(`${year}-${String(month).padStart(2, '0')}`)).reverse();
@@ -256,6 +257,13 @@ export default function Estoque({ month, year }) {
     registrarDesfazer('Pedido anotado', [{ chave: E.K_PEDIDOS, id: novo.id, antes: null }]);
     setPedido(p => ({ cliente: p.cliente, tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' })); // o mesmo cliente costuma pedir mais de uma coisa
     setErro(''); recarregar();
+  };
+
+  // Cliente que já comprou e quer levar mais: abre a venda com o nome dele; a nova venda soma na mesma conta.
+  const adicionarMais = (c) => {
+    setCliente(c.cliente); setErro(''); setBusca('');
+    setAba('vender');
+    window.scrollTo?.({ top: 0 });
   };
 
   const chegou = (p) => { E.chegouPedido(p); recarregar(); };
@@ -371,6 +379,9 @@ export default function Estoque({ month, year }) {
               {clientes.slice(0, 8).map(n => <button key={n} className={`est-chip ${E.chaveNome(n) === E.chaveNome(cliente) ? 'ativo' : ''}`} onClick={() => { setCliente(n); setErro(''); }}>{n}</button>)}
             </div>
           )}
+          {contaDoCliente && (
+            <p className="est-aviso">{contaDoCliente.cliente} já deve <b className="hv">{fmt(contaDoCliente.total)}</b>. O que você vender agora soma na mesma conta e entra na mesma cobrança.</p>
+          )}
           <Busca valor={busca} onChange={setBusca} />
           {produtos.length === 0 && <p className="est-vazio">Cadastre um produto na aba Produtos.</p>}
           {filtrados.map(p => {
@@ -459,6 +470,7 @@ export default function Estoque({ month, year }) {
                   <MessageCircle size={17} /> WhatsApp
                 </a>
               </div>
+              <button className="est-btn w-full mt-2" onClick={() => adicionarMais(c)}><Plus size={17} /> Adicionar produtos para {c.cliente}</button>
               {copiado === 'erro:' + c.chave && <p className="est-aviso">Não consegui copiar. Use o botão WhatsApp.</p>}
               {c.vendas.map(v => {
                 const resta = E.falta(v, pagamentos);
