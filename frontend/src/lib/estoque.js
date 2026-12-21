@@ -169,6 +169,25 @@ export function editarVenda(id, { itens, desconto = 0 }) {
     nova = base;
     return base;
   }));
+  // Se o total ficou menor que o que já entrou, o recebimento acompanha (corta dos lançamentos mais novos).
+  if (nova && !nova.pago) {
+    const pags = ler(K_PAGAMENTOS);
+    let excesso = pags.filter(p => p.vendaId === id).reduce((a, p) => a + cent(p.valor), 0) - cent(totalVenda(nova));
+    if (excesso > 0) {
+      const ajustados = new Map();
+      [...pags].reverse().filter(p => p.vendaId === id).forEach(p => {
+        if (excesso <= 0) return;
+        const corta = Math.min(cent(p.valor), excesso);
+        ajustados.set(p.id, cent(p.valor) - corta);
+        excesso -= corta;
+      });
+      gravar(K_PAGAMENTOS, pags.flatMap(p => {
+        if (!ajustados.has(p.id)) return [p];
+        const resta = ajustados.get(p.id);
+        return resta > 0 ? [{ ...p, valor: resta / 100, updatedAt: agora() }] : [];
+      }));
+    }
+  }
   return nova;
 }
 
