@@ -392,7 +392,7 @@ html .est-campo:focus, html[data-tema="claro"][data-tema="claro"] .est-campo:foc
 .est-busca { position:relative; }
 .est-busca svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--est-sub); pointer-events:none; }
 html .est-busca .est-campo, html[data-tema="claro"][data-tema="claro"] .est-busca .est-campo { margin-top:0; padding-left:40px; }
-.est-chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+.est-chips { display:flex; gap:6px; flex-wrap:wrap; }
 .est-chip { flex-shrink:0; min-height:36px; padding:0 14px; border-radius:99px; font-size:.8rem; font-weight:600; border:1px solid var(--est-borda); background:var(--est-card); color:var(--est-texto); }
 .est-chip.ativo { border-color:#22c55e; background:rgba(34,197,94,.14); color:var(--est-verde); }
 .est-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:0 16px; border-radius:12px; font-size:.9rem; font-weight:700; border:1px solid var(--est-borda); background:var(--est-card); color:var(--est-texto); }
