@@ -583,14 +583,18 @@ export default function Estoque({ month, year }) {
                         </div>
                       </div>
                     ) : (
-                      <button className="est-btn est-btn-cheio mt-2" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>
-                        Recebi {prox.de > 1 ? `parcela ${prox.numero} de ${prox.de}` : ''}
-                      </button>
+                      c.vendas.length > 1 ? (
+                        <button className="est-link" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>Recebi só parte desta venda</button>
+                      ) : (
+                        <button className="est-btn est-btn-cheio mt-2" onClick={() => setRecebendo({ id: v.id, valor: prox.valor })}>
+                          Recebi {prox.de > 1 ? `parcela ${prox.numero} de ${prox.de}` : ''}
+                        </button>
+                      )
                     )}
                   </div>
                 );
               })}
-              {c.vendas.length > 1 && <button className="est-btn w-full mt-2" onClick={() => receber(c.vendas, Infinity, `${c.cliente} quitou tudo`)}>Quitou tudo</button>}
+              {c.vendas.length > 1 && <button className="est-btn est-btn-cheio w-full mt-3" onClick={() => receber(c.vendas, Infinity, `${c.cliente} quitou tudo`)}>Recebi tudo · {fmt(c.total)}</button>}
             </div>
           ))}
           {pagasNoMes.length > 0 && <p className="est-titulo">Recebidos em {MESES[month - 1]}</p>}
