@@ -9,6 +9,7 @@ const TIPOS = ['Película', 'Capinha', 'Cabo', 'Carregador', 'Fone', 'Suporte'];
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const fmt = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dia = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+const cent2 = (v) => Math.round((v || 0) * 100);
 const centavos = (v) => parseInt(String(v).replace(/\D/g, '') || '0', 10) / 100;
 
 function Dinheiro({ valor, onChange, ...props }) {
@@ -154,6 +155,73 @@ function ColarLista({ produtos, onSalvar, onClose }) {
   );
 }
 
+function EditarVenda({ venda, produtos, saldo, onSalvar, onClose }) {
+  const [itens, setItens] = useState(venda.itens.map(i => ({ ...i })));
+  const [desconto, setDesconto] = useState(venda.desconto || 0);
+  const [busca, setBusca] = useState('');
+  const naVenda = (id) => venda.itens.filter(i => i.produtoId === id).reduce((s, i) => s + i.qtd, 0);
+  // quanto dá para ter nesta venda: o que sobra no estoque + o que ela já tinha levado
+  const maximo = (id) => Math.max(saldo[id] || 0, 0) + naVenda(id);
+  const soma = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const descontoOk = Math.min(Math.max(desconto, 0), soma);
+  const total = Math.round((soma - descontoOk) * 100) / 100;
+  const mudar = (id, campo, valor) => setItens(l => l.map(i => i.produtoId === id ? { ...i, [campo]: valor } : i));
+  const passo = (i, d) => mudar(i.produtoId, 'qtd', Math.min(Math.max(i.qtd + d, 0), maximo(i.produtoId)));
+  const jaTem = new Set(itens.filter(i => i.qtd > 0).map(i => i.produtoId));
+  const outros = E.buscarProdutos(produtos, busca).filter(p => !jaTem.has(p.id));
+  const adicionar = (p) => setItens(l => {
+    const ja = l.find(i => i.produtoId === p.id);
+    return ja ? l.map(i => i.produtoId === p.id ? { ...i, qtd: Math.min(Math.max(i.qtd, 0) + 1, maximo(p.id)) } : i)
+      : [...l, { produtoId: p.id, nome: E.nomeProduto(p), qtd: 1, preco: p.preco, custo: p.custo }];
+  });
+  const vazia = !itens.some(i => i.qtd > 0);
+  return (
+    <Janela titulo={`Editar venda de ${venda.cliente || 'sem nome'}`} onClose={onClose}>
+      <p className="est-titulo" style={{ marginTop: 0 }}>Nesta venda</p>
+      {itens.filter(i => i.qtd > 0).map(i => (
+        <div key={i.produtoId} className="est-card" style={{ marginTop: 6 }}>
+          <div className="est-linha">
+            <span className="min-w-0"><span className="est-nome">{i.nome}</span></span>
+            <span className="est-passos">
+              <button type="button" className="est-icone" onClick={() => passo(i, -1)} aria-label={`Menos ${i.nome}`}><Minus size={18} /></button>
+              <b>{i.qtd}</b>
+              <button type="button" className="est-icone mais" disabled={i.qtd >= maximo(i.produtoId)} onClick={() => passo(i, 1)} aria-label={`Mais ${i.nome}`}><Plus size={18} /></button>
+            </span>
+          </div>
+          <label className="est-preco">Preço de cada
+            <Dinheiro valor={i.preco} onChange={v => mudar(i.produtoId, 'preco', v)} />
+          </label>
+          <button type="button" className="est-link-perigo mt-1" onClick={() => mudar(i.produtoId, 'qtd', 0)}><Trash2 size={14} /> Tirar da venda (volta ao estoque)</button>
+        </div>
+      ))}
+      {vazia && <p className="est-aviso">A venda ficou sem itens. Para apagar a venda inteira, feche aqui e use a lixeira.</p>}
+      <p className="est-titulo">Acrescentar produto</p>
+      <Busca valor={busca} onChange={setBusca} />
+      <div className="space-y-2 mt-2" style={{ maxHeight: 220, overflowY: 'auto' }}>
+        {outros.slice(0, 40).map(p => {
+          const q = maximo(p.id);
+          return (
+            <div key={p.id} className="est-card est-linha">
+              <span className="min-w-0">
+                <span className="est-nome">{E.nomeProduto(p)}</span>
+                <span className="est-sub hv">{q <= 0 ? 'zerado' : `${q} em estoque`}{p.preco ? ` · ${fmt(p.preco)}` : ''}</span>
+              </span>
+              <button type="button" className="est-icone mais" style={{ background: '#16a34a', color: '#fff' }} disabled={q <= 0} onClick={() => adicionar(p)} aria-label={`Acrescentar ${E.nomeProduto(p)}`}><Plus size={18} /></button>
+            </div>
+          );
+        })}
+        {outros.length === 0 && <p className="est-vazio">Nada para acrescentar aqui (o que bate já está na venda).</p>}
+      </div>
+      <div className="est-desconto" style={{ marginTop: 12 }}>
+        <label>Desconto / combo<Dinheiro valor={descontoOk} onChange={setDesconto} aria-label="Desconto" /></label>
+        <label>Total a cobrar<Dinheiro valor={total} onChange={n => setDesconto(Math.max(soma - n, 0))} aria-label="Total a cobrar" /></label>
+      </div>
+      {venda.parcelas && cent2(total) !== cent2(E.totalVenda(venda)) && <p className="est-aviso">O total mudou: as parcelas combinadas voltam a uma só.</p>}
+      <button type="button" className="est-btn est-btn-cheio mt-3" disabled={vazia} onClick={() => onSalvar(itens, descontoOk)}>Salvar alterações</button>
+    </Janela>
+  );
+}
+
 export default function Estoque({ month, year }) {
   const [aba, setAba] = useState('produtos');
   const [ver, setVer] = useState(0);
@@ -169,6 +237,7 @@ export default function Estoque({ month, year }) {
   const [recebendo, setRecebendo] = useState(null); // { id, valor }
   const [pedido, setPedido] = useState({ cliente: '', tipo: '', variacao: '', marca: '', modelo: '', qtd: '1' });
   const [entregando, setEntregando] = useState([]);   // pedidos que a venda em andamento vai encerrar
+  const [editando, setEditando] = useState(null);   // venda aberta para edição
   const [copiado, setCopiado] = useState('');       // cliente cuja cobrança acabou de ser copiada
 
   const recarregar = () => setVer(v => v + 1);
@@ -244,6 +313,13 @@ export default function Estoque({ month, year }) {
     E.excluirVenda(v.id);
     registrarDesfazer('Venda apagada, itens voltaram ao estoque', antes);
     recarregar();
+  };
+
+  const salvarEdicao = (itensNovos, descontoNovo) => {
+    const antes = lerItem(E.K_VENDAS, editando.id);
+    if (!E.editarVenda(editando.id, { itens: itensNovos, desconto: descontoNovo })) return;
+    registrarDesfazer('Venda alterada', [{ chave: E.K_VENDAS, id: editando.id, antes }]);
+    setEditando(null); recarregar();
   };
 
   const copiar = async (c) => {
@@ -485,7 +561,10 @@ export default function Estoque({ month, year }) {
                   <div key={v.id} className="est-venda-bloco">
                     <div className="est-venda">
                       <span className="min-w-0">{dia(v.data)} · {v.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ')}</span>
-                      <button className="est-icone" onClick={() => desfazerVenda(v)} aria-label="Apagar venda"><Trash2 size={15} /></button>
+                      <span className="flex-shrink-0 flex">
+                        <button className="est-icone" onClick={() => setEditando(v)} aria-label="Editar venda"><Pencil size={15} /></button>
+                        <button className="est-icone" onClick={() => desfazerVenda(v)} aria-label="Apagar venda"><Trash2 size={15} /></button>
+                      </span>
                     </div>
                     <p className="est-sub hv">
                       Total {fmt(E.totalVenda(v))}{entrou.length ? ` · já entrou ${fmt(E.totalVenda(v) - resta)}` : ''} · falta {fmt(resta)}
@@ -530,6 +609,9 @@ export default function Estoque({ month, year }) {
         <FormProduto produto={form.id ? form : null} saldo={saldo[form.id] || 0} produtos={produtos}
           onSalvar={salvarProduto} onClose={() => setForm(null)}
           onExcluir={() => { E.excluirProduto(form.id); setForm(null); recarregar(); }} />
+      )}
+      {editando && (
+        <EditarVenda venda={editando} produtos={produtos} saldo={saldo} onSalvar={salvarEdicao} onClose={() => setEditando(null)} />
       )}
       {colando && (
         <ColarLista produtos={produtos} onClose={() => setColando(false)}

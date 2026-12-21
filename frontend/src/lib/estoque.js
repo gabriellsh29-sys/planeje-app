@@ -154,6 +154,24 @@ export function estornar(recebimento) {
   }
 }
 
+// Edita uma venda já feita: tirar item devolve ao estoque, acrescentar baixa do estoque (a quantidade é sempre
+// entradas - vendas). Mudou o total? Então as parcelas combinadas deixam de valer e a venda volta a 1 parcela.
+export function editarVenda(id, { itens, desconto = 0 }) {
+  const limpos = itens.filter(i => i.qtd > 0).map(({ produtoId, nome, qtd, preco, custo }) => ({ produtoId, nome, qtd, preco, custo: custo || 0 }));
+  if (!limpos.length) return null;
+  let nova = null;
+  gravar(K_VENDAS, ler(K_VENDAS).map(v => {
+    if (v.id !== id) return v;
+    const base = { ...v, itens: limpos };
+    base.desconto = Math.min(Math.max(cent(desconto || 0), 0), cent(somaItens(base))) / 100;
+    if (cent(totalVenda(base)) !== cent(totalVenda(v))) base.parcelas = null;
+    base.updatedAt = agora();
+    nova = base;
+    return base;
+  }));
+  return nova;
+}
+
 export function excluirVenda(id) {
   gravar(K_VENDAS, ler(K_VENDAS).filter(v => v.id !== id));
   gravar(K_PAGAMENTOS, ler(K_PAGAMENTOS).filter(p => p.vendaId !== id));
