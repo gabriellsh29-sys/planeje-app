@@ -420,6 +420,11 @@ html .est-preco .est-campo, html[data-tema="claro"][data-tema="claro"] .est-prec
 .est-venda { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.82rem; color:var(--est-sub); border-top:1px solid var(--est-borda); margin-top:6px; padding-top:4px; }
 .est-aviso { font-size:.8rem; color:var(--est-ambar); }
 .est-compra { font-size:.9rem; padding:3px 0; }
+.est-stepper { display:flex; align-items:center; gap:8px; margin-top:4px; }
+.est-stepper .est-campo, html .est-stepper .est-campo { margin-top:0; text-align:center; font-weight:700; flex:1; min-width:0; }
+.est-stepper .est-icone { width:46px; height:46px; min-width:46px; flex-shrink:0; border:1px solid var(--est-borda); border-radius:12px; }
+.est-stepper .est-icone { color:var(--est-texto); }
+.est-stepper .est-icone.mais { background:#16a34a; border-color:transparent; color:#fff; }
 .est-resumo { display:flex; flex-direction:column; gap:2px; max-height:24vh; overflow-y:auto; }
 .est-resumo-linha { display:flex; align-items:center; gap:8px; font-size:.84rem; color:var(--est-texto, inherit); }
 .est-resumo-linha > span:first-child { flex:1; font-weight:600; }

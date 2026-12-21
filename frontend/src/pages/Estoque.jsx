@@ -100,9 +100,13 @@ function FormProduto({ produto, saldo, produtos, onSalvar, onExcluir, onClose })
       <form onSubmit={salvar} className="space-y-3">
         <CamposProduto valor={dados} onChange={m => setDados(d => ({ ...d, ...m }))} tipos={tipos} />
         {existente && <p className="est-aviso">Já existe <b>{E.nomeProduto(existente)}</b>. A quantidade vai somar nele.</p>}
-        <label className="est-rotulo">{produto ? 'Quantidade em estoque' : 'Quantidade'}
-          <input className="est-campo" inputMode="numeric" value={qtd} onChange={e => setQtd(e.target.value.replace(/\D/g, ''))} />
-        </label>
+        <div className="est-rotulo">{produto ? 'Quantidade em estoque' : 'Quantidade'}
+          <div className="est-stepper">
+            <button type="button" className="est-icone" onClick={() => setQtd(String(Math.max((parseInt(qtd || '0', 10) || 0) - 1, 0)))} aria-label="Diminuir quantidade"><Minus size={20} /></button>
+            <input className="est-campo" inputMode="numeric" value={qtd} aria-label="Quantidade" onChange={e => setQtd(e.target.value.replace(/\D/g, ''))} />
+            <button type="button" className="est-icone mais" onClick={() => setQtd(String((parseInt(qtd || '0', 10) || 0) + 1))} aria-label="Aumentar quantidade"><Plus size={20} /></button>
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="est-rotulo">Preço de venda<Dinheiro valor={preco} onChange={setPreco} /></label>
           <label className="est-rotulo">Preço de custo<Dinheiro valor={custo} onChange={setCusto} /></label>
