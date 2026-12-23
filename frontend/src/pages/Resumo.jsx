@@ -499,7 +499,7 @@ export default function Resumo({ loading, month, year }) {
                   </div>
                   <span className="hv text-xs font-bold flex-shrink-0"
                     style={{ color: tx.type === 'income' ? '#22c55e' : '#fb7185' }}>
-                    {tx.type === 'income' ? '+' : '-'}{fmt(tx.amount)}
+                    {tx.type === 'income' ? '+' : '-'}{fmt(tx.type === 'expense' && tx.valorPago > 0 ? tx.valorPago : tx.amount)}
                   </span>
                 </div>
               ))}
